@@ -26,22 +26,14 @@ export function nextScheduledOccurrence(
   const start = startOfDayUtc(recurring.startDate);
   const end = recurring.endDate ? endOfDayUtc(recurring.endDate) : null;
 
-  let cursor = floorToMinute(
+  const cursor = floorToMinute(
     new Date(Math.max(after.getTime() + 60_000, start.getTime()))
   );
 
   const maxDate =
     end && end.getTime() < searchThrough.getTime() ? end : searchThrough;
 
-  while (cursor.getTime() <= maxDate.getTime()) {
-    if (matchesCron(cursor, schedule)) {
-      return cursor;
-    }
-
-    cursor = new Date(cursor.getTime() + 60_000);
-  }
-
-  return null;
+  return firstMatchingMinute(schedule, cursor, maxDate);
 }
 
 export function countScheduledOccurrences(
@@ -128,17 +120,53 @@ function parseCronField(
   return values;
 }
 
-function matchesCron(
-  value: Date,
-  [minutes, hours, daysOfMonth, months, daysOfWeek]: CronSchedule
-): boolean {
-  return (
-    minutes.has(value.getUTCMinutes()) &&
-    hours.has(value.getUTCHours()) &&
-    daysOfMonth.has(value.getUTCDate()) &&
-    months.has(value.getUTCMonth() + 1) &&
-    daysOfWeek.has(value.getUTCDay())
+const MINUTE_MS = 60_000;
+
+const DAY_MS = 24 * 60 * MINUTE_MS;
+
+// Walks whole days and expands only matching days into minutes, so a yearly
+// schedule costs one check per day instead of one per minute.
+function firstMatchingMinute(
+  [minutes, hours, daysOfMonth, months, daysOfWeek]: CronSchedule,
+  start: Date,
+  end: Date
+): Date | null {
+  const sortedHours = [...hours].sort((left, right) => left - right);
+  const sortedMinutes = [...minutes].sort((left, right) => left - right);
+
+  const firstDay = Date.UTC(
+    start.getUTCFullYear(),
+    start.getUTCMonth(),
+    start.getUTCDate()
   );
+
+  for (let day = firstDay; day <= end.getTime(); day += DAY_MS) {
+    const date = new Date(day);
+
+    if (
+      !daysOfMonth.has(date.getUTCDate()) ||
+      !months.has(date.getUTCMonth() + 1) ||
+      !daysOfWeek.has(date.getUTCDay())
+    ) {
+      continue;
+    }
+
+    for (const hour of sortedHours) {
+      for (const minute of sortedMinutes) {
+        const run = day + hour * 60 * MINUTE_MS + minute * MINUTE_MS;
+
+        if (run > end.getTime()) {
+          return null;
+        }
+
+        if (run >= start.getTime()) {
+          return new Date(run);
+        }
+      }
+    }
+  }
+
+  return null;
 }
 
 function floorToMinute(value: Date): Date {

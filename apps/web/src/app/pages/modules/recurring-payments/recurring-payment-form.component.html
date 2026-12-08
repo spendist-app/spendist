@@ -332,6 +332,12 @@
                       | transloco
                   }}
                 </option>
+                <option value="yearly">
+                  {{
+                    'modules.recurringPayments.form.fields.schedule.frequency.yearly'
+                      | transloco
+                  }}
+                </option>
               </select>
               <input
                 class="input input-bordered w-full"
@@ -397,23 +403,40 @@
                 }}
               </option>
             </select>
-            } @if (isMonthlySchedule()) {
-            <label class="input input-bordered flex items-center gap-2">
-              <span class="text-sm text-base-content/70">
-                {{
-                  'modules.recurringPayments.form.fields.schedule.dayOfMonth'
+            } @if (isMonthlySchedule() || isYearlySchedule()) {
+            <div class="grid gap-2" [class.sm:grid-cols-2]="isYearlySchedule()">
+              @if (isYearlySchedule()) {
+              <select
+                id="recurring-schedule-month"
+                class="select select-bordered w-full"
+                formControlName="scheduleMonth"
+                [attr.aria-label]="
+                  'modules.recurringPayments.form.fields.schedule.month'
                     | transloco
-                }}
-              </span>
-              <input
-                class="grow"
-                type="number"
-                min="1"
-                max="31"
-                formControlName="scheduleDayOfMonth"
-                (input)="updateScheduleDayOfMonth($event)"
-              />
-            </label>
+                "
+              >
+                @for (month of scheduleMonths; track month) {
+                <option [ngValue]="month">{{ monthLabel(month) }}</option>
+                }
+              </select>
+              }
+              <label class="input input-bordered flex items-center gap-2">
+                <span class="text-sm text-base-content/70">
+                  {{
+                    'modules.recurringPayments.form.fields.schedule.dayOfMonth'
+                      | transloco
+                  }}
+                </span>
+                <input
+                  class="grow"
+                  type="number"
+                  min="1"
+                  [max]="maxDayOfScheduleMonth()"
+                  formControlName="scheduleDayOfMonth"
+                  (input)="updateScheduleDayOfMonth($event)"
+                />
+              </label>
+            </div>
             }
             <input type="hidden" formControlName="schedule" />
             @if (scheduleControl.invalid && (scheduleControl.dirty ||

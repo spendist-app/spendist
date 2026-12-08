@@ -1780,11 +1780,13 @@ const pl = {
             hint: 'Zapisane jako cron: {{cron}}',
             time: 'Godzina uruchomienia',
             dayOfMonth: 'Dzień',
+            month: 'Miesiąc',
             dayOfWeek: 'Dzień tygodnia',
             frequency: {
               daily: 'Codziennie',
               weekly: 'Co tydzień',
               monthly: 'Co miesiąc',
+              yearly: 'Co roku',
             },
             weekdays: {
               monday: 'Poniedziałek',
@@ -1870,6 +1872,7 @@ const pl = {
           daily: 'Codziennie o {{ time }}',
           weekly: 'Co {{ day }} o {{ time }}',
           monthly: 'Co miesiąc {{ day }}. dnia o {{ time }}',
+          yearly: 'Co roku {{ date }} o {{ time }}',
         },
         weekdays: {
           monday: 'poniedziałek',

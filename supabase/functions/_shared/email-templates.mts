@@ -811,10 +811,19 @@ export function frequencyLabel(
 ): string | null {
   const parts = schedule?.trim().split(/\s+/) ?? [];
 
-  if (parts.length !== 5 || parts[3] !== '*') return null;
+  if (parts.length !== 5) return null;
 
-  const [, , dayOfMonth, , dayOfWeek] = parts;
+  const [, , dayOfMonth, month, dayOfWeek] = parts;
   const pl = language === 'pl';
+
+  if (month !== '*') {
+    const yearly =
+      /^\d+$/.test(month) && /^\d+$/.test(dayOfMonth) && dayOfWeek === '*';
+
+    if (!yearly) return null;
+
+    return pl ? 'Co roku' : 'Yearly';
+  }
 
   if (dayOfMonth === '*' && dayOfWeek === '*')
     return pl ? 'Codziennie' : 'Daily';

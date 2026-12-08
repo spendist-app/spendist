@@ -6,6 +6,10 @@ Recurring payments model expected repeated income or expense, such as a subscrip
 
 A recurring payment can also have a brand logo, chosen with the same picker as places (bundled Simple Icons, Dashboard Icons from jsDelivr on request, or an uploaded image; see the Logos section of `doc/features/places-and-dashboard-insights.md`). The logo appears on the payment's card, next to its pending occurrences and in the recurring-source badge of generated transactions. Allowance schedules are created without a logo.
 
+## Schedule
+
+The form offers four frequencies, each with a local time: daily, weekly (day of week), monthly (day of month) and yearly (month and day). The schedule is stored as a UTC cron expression in `recurring_transactions.schedule`; the form converts the local choice to UTC and back when editing. A yearly schedule is stored as `minute hour day month *` and is converted with the UTC offset of its next occurrence, so daylight saving does not shift it. The yearly day is capped at the length of the chosen month, with February capped at 28 so the payment runs every year. The list shows a yearly schedule as a localized date, for example "Yearly on March 15 at 09:30".
+
 Users can create, edit, delete, and filter recurring records by active, stopped, or all status. The module also exposes statistics, category/tag summaries, a monthly plan, and pending occurrences.
 
 Variable-amount occurrences ask for an actual amount only while their recurring record is active. Stopping a record hides its outstanding amount prompts, including a prompt reopened after its posted transaction is deleted. Resuming the record makes still-unposted occurrences available again.
