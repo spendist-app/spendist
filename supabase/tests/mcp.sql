@@ -110,6 +110,10 @@ begin
   if not client_change_blocked then
     raise exception 'An OAuth client token granted itself MCP write access';
   end if;
+
+  -- The next setup signs up a user; the database would refuse its profile rows
+  -- under the read-only client token set above.
+  perform set_config('request.jwt.claims', '', true);
 end;
 $$;
 
@@ -420,6 +424,172 @@ begin
   end;
   if v_error is distinct from 'This client has no write access to Spendist' then
     raise exception 'OAuth client without write grant could write: %', v_error;
+  end if;
+end;
+$$;
+
+-- The database enforces the write grant on every write, so a read-only OAuth
+-- client cannot change data through the Data API, SECURITY DEFINER RPCs or
+-- Storage either.
+do $$
+declare
+  v_owner_id constant uuid := '20000000-0000-0000-0000-000000000001';
+  v_wallet_id uuid;
+  v_category_id uuid;
+  v_transaction_id uuid;
+  v_amount numeric;
+  v_fixed_recurring_id uuid;
+  v_variable_recurring_id uuid;
+  v_occurrence_id uuid;
+  v_confirmation_token uuid;
+  v_statement text;
+  v_error text;
+begin
+  perform set_config('request.jwt.claim.sub', v_owner_id::text, true);
+  perform set_config(
+    'request.jwt.claims',
+    json_build_object('sub', v_owner_id, 'role', 'authenticated')::text,
+    true
+  );
+
+  select id into v_wallet_id from public.wallets
+   where owner_id = v_owner_id and is_default;
+  select id into v_category_id from public.categories
+   where owner_id = v_owner_id and name = 'MCP batch category';
+  select id, amount into v_transaction_id, v_amount from public.transactions
+   where owner_id = v_owner_id and description = 'Batch row 2';
+
+  insert into public.recurring_transactions (
+    owner_id, category_id, wallet_id, name, start_date, schedule,
+    amount, amount_mode, currency, direction
+  ) values (
+    v_owner_id, v_category_id, v_wallet_id, 'MCP fixed payment',
+    '2026-11-01', '0 8 * * 4', 10, 'fixed', 'PLN', 'expense'
+  ) returning id into v_fixed_recurring_id;
+
+  insert into public.recurring_transactions (
+    owner_id, category_id, wallet_id, name, start_date, schedule,
+    amount, amount_mode, currency, direction
+  ) values (
+    v_owner_id, v_category_id, v_wallet_id, 'MCP variable payment',
+    '2026-11-01', '0 8 26 * *', 0, 'variable', 'PLN', 'expense'
+  ) returning id into v_variable_recurring_id;
+
+  perform public.enqueue_recurring_transaction(
+    v_variable_recurring_id, '2026-11-26 08:00:00+00'
+  );
+  select id into v_occurrence_id from public.recurring_transaction_occurrences
+   where recurring_transaction_id = v_variable_recurring_id;
+
+  insert into public.mcp_delete_confirmations (
+    owner_id, entity_type, entity_id, entity_updated_at
+  )
+  select v_owner_id, 'transaction', id, updated_at
+    from public.transactions where id = v_transaction_id
+  returning token into v_confirmation_token;
+
+  -- A first-party session may still upload its own logo.
+  insert into storage.objects (bucket_id, name)
+  values ('logos', v_owner_id || '/' || gen_random_uuid() || '.webp');
+
+  if v_transaction_id is null or v_occurrence_id is null
+     or v_confirmation_token is null then
+    raise exception 'Read-only OAuth client test setup failed';
+  end if;
+
+  perform set_config(
+    'request.jwt.claims',
+    json_build_object(
+      'sub', v_owner_id, 'role', 'authenticated',
+      'client_id', 'read-only-client', 'spendist_mcp_write', false
+    )::text,
+    true
+  );
+
+  foreach v_statement in array array[
+    format('update public.transactions set amount = 999 where id = %L', v_transaction_id),
+    format('delete from public.transactions where id = %L', v_transaction_id),
+    format(
+      'insert into public.places (owner_id, name) values (%L, %L)',
+      v_owner_id, 'Read-only place'
+    ),
+    format(
+      'update public.profiles set full_name = %L where id = %L',
+      'Read-only', v_owner_id
+    ),
+    format('select public.confirm_mcp_delete(%L)', v_confirmation_token),
+    format(
+      'select public.enqueue_recurring_transaction(%L, %L)',
+      v_fixed_recurring_id, '2026-11-26 08:00:00+00'
+    ),
+    format(
+      'select public.complete_recurring_transaction_occurrence(%L, 999)',
+      v_occurrence_id
+    )
+  ] loop
+    v_error := null;
+    begin
+      execute v_statement;
+    exception when insufficient_privilege then
+      v_error := sqlerrm;
+    end;
+    if v_error is distinct from 'This client has no write access to Spendist' then
+      raise exception 'Read-only OAuth client was not refused: % (%)',
+        v_statement, v_error;
+    end if;
+  end loop;
+
+  v_error := null;
+  begin
+    insert into storage.objects (bucket_id, name)
+    values ('logos', v_owner_id || '/' || gen_random_uuid() || '.webp');
+  exception when insufficient_privilege then
+    v_error := sqlerrm;
+  end;
+  if v_error is null then
+    raise exception 'Read-only OAuth client uploaded a storage object';
+  end if;
+
+  perform set_config(
+    'request.jwt.claims',
+    json_build_object('sub', v_owner_id, 'role', 'authenticated')::text,
+    true
+  );
+
+  if not exists (
+       select 1 from public.transactions
+        where id = v_transaction_id and amount = v_amount
+     )
+     or exists (
+       select 1 from public.places
+        where owner_id = v_owner_id and name = 'Read-only place'
+     )
+     or (select full_name from public.profiles where id = v_owner_id) = 'Read-only'
+     or exists (
+       select 1 from public.transactions
+        where recurring_transaction_id in (v_fixed_recurring_id, v_variable_recurring_id)
+     )
+     or (
+       select transaction_id from public.recurring_transaction_occurrences
+        where id = v_occurrence_id
+     ) is not null then
+    raise exception 'A refused read-only OAuth client write changed data';
+  end if;
+
+  -- A client the user allowed to change data still writes directly.
+  perform set_config(
+    'request.jwt.claims',
+    json_build_object(
+      'sub', v_owner_id, 'role', 'authenticated',
+      'client_id', 'test-client', 'spendist_mcp_write', true
+    )::text,
+    true
+  );
+
+  update public.transactions set description = 'Granted client edit'
+   where id = v_transaction_id;
+  if not found then
+    raise exception 'Write-granted OAuth client could not update a transaction';
   end if;
 end;
 $$;

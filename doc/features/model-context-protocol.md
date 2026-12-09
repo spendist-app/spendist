@@ -39,7 +39,7 @@ Supabase Auth only accepts the standard scopes `openid`, `email`, `profile`, `ph
 
 Write access is a Spendist scope named `spendist:write`. The user grants it per client on the consent page; the decision is stored in `public.mcp_client_write_grants` through `set_mcp_client_write_access`, which rejects tokens that carry an OAuth `client_id`, so a connected client cannot grant itself write access. The access-token hook sets the boolean `spendist_mcp_write` claim, and the Worker maps it to the `spendist:write` scope. Revoking a client at `/settings/connected-apps` also removes its write grant. A `spendist:write` value inside the standard `scope` claim is ignored.
 
-Limitation: the scope check is enforced by the MCP server and, for transaction writes, by the MCP transaction RPCs. An OAuth access token is still a Supabase user token, so a client that calls the Supabase tables directly is limited only by RLS ownership, not by the MCP write scope. **Planned:** enforce the write grant in database policies for OAuth-client tokens.
+An OAuth access token is still a Supabase user token, so the database enforces the write grant too, not only the MCP server. A `BEFORE` row trigger (`reject_read_only_oauth_client_write`) on every table that holds a user's rows refuses inserts, updates and deletes made under a token that carries an OAuth `client_id` without `spendist_mcp_write: true`, and reports `This client has no write access to Spendist`. It applies to Data API writes and to writes made inside `SECURITY DEFINER` RPCs (for example Allowance, mortgage and recurring-payment functions) alike. Restrictive policies apply the same rule to Storage object uploads, updates and deletes. First-party sessions, the service role and scheduled jobs carry no `client_id` and are not affected. `supabase/tests/data-api-grants.sql` fails when a new user-data table lacks the trigger.
 
 The Cloudflare Worker verifies issuer, audience, expiry, MCP claim, user identity, and the token with Supabase Auth. Every database operation then uses the user's bearer token plus the public publishable key. The server has no service-role key, so existing RLS ownership policies remain authoritative.
 
@@ -77,7 +77,7 @@ Every mutation is recorded in an owner-scoped `mcp_audit_events` row. Audit rows
 - Worker environments: `wrangler.mcp.toml`
 - Production deployment: `.github/workflows/production.yml`
 - OAuth consent UI: `apps/web/src/app/pages/oauth-consent/`
-- Security migrations: `supabase/migrations/202608100015_add_mcp_security.sql` and `supabase/migrations/202610091400_add_mcp_write_grants.sql`
+- Security migrations: `supabase/migrations/202608100015_add_mcp_security.sql`, `supabase/migrations/202610091400_add_mcp_write_grants.sql` and `supabase/migrations/202612091110_enforce_mcp_write_grant_in_database.sql`
 - Transaction write RPCs: `supabase/migrations/202611251410_add_mcp_batch_transaction_rpcs.sql` and `supabase/migrations/202611251420_add_mcp_transaction_tag_rpcs.sql`; SQL tests in `supabase/tests/mcp.sql` (`npm run db:test:mcp`)
 - Place merging: `supabase/migrations/202611251530_add_place_merging.sql`; SQL tests in `supabase/tests/places.sql` (`npm run db:test:places`)
 - Scope policy: `apps/mcp/src/scopes.ts`
