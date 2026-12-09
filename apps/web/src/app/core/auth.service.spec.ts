@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from './auth.service';
-import { SUPABASE_CLIENT } from './supabase';
+import { SUPABASE_CLIENT, SUPABASE_CONFIG } from './supabase';
 import { LEGAL_VERSION } from '../pages/legal/legal-content.generated';
 
 function createSupabaseMock() {
@@ -33,6 +33,7 @@ function createSupabaseMock() {
       exchangeCodeForSession: vi.fn().mockResolvedValue({ error: null }),
       setSession: vi.fn().mockResolvedValue({ error: null }),
       verifyOtp: vi.fn().mockResolvedValue({ error: null }),
+      getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: null }),
       updateUser: vi.fn().mockResolvedValue({ error: null }),
       signInWithPassword: vi.fn().mockResolvedValue({
         data: {
@@ -62,6 +63,10 @@ describe('AuthService password flows', () => {
         {
           provide: SUPABASE_CLIENT,
           useValue: supabase,
+        },
+        {
+          provide: SUPABASE_CONFIG,
+          useValue: { url: 'http://127.0.0.1:54321', anonKey: 'test-anon-key' },
         },
       ],
     });
@@ -402,23 +407,122 @@ describe('AuthService password flows', () => {
     expect(result.error).toBe('invalid_or_expired');
   });
   describe('email links while signed in', () => {
-    const token = (sub: string) =>
-      'header.' + btoa(JSON.stringify({ sub })).replace(/=+$/, '') + '.sig';
+    const verifyUrl = 'http://127.0.0.1:54321/auth/v1/user';
+    const fetchMock = vi.fn<typeof fetch>();
+
+    const token = (sub: string, exp?: number) =>
+      'header.' +
+      btoa(JSON.stringify({ sub, exp })).replace(/=+$/, '') +
+      '.sig';
+
+    const unexpired = (sub: string) =>
+      token(sub, Math.floor(Date.now() / 1000) + 3600);
+
+    const verifiedAs = (id: string) =>
+      fetchMock.mockImplementation(async () => Response.json({ id }));
+
+    beforeEach(() => {
+      // Stands in for Supabase Auth, so no test here reaches a network.
+      fetchMock.mockReset();
+      fetchMock.mockImplementation(
+        async () => new Response(null, { status: 403 })
+      );
+      vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
 
     it('lets a link for the signed-in account through', async () => {
       supabase.sessionState.current = {
         user: { id: 'user-1', email: 'me@example.com' },
       };
+      verifiedAs('user-1');
 
       const service = TestBed.inject(AuthService);
+      const accessToken = unexpired('user-1');
 
       await expect(
         service.accountSwitchFromUrl(
-          `https://spendist.app/reset-password#access_token=${token(
-            'user-1'
-          )}&refresh_token=r&type=recovery`
+          `http://127.0.0.1:4200/reset-password#access_token=${accessToken}&refresh_token=r&type=recovery`
         )
       ).resolves.toBeNull();
+
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith(verifyUrl, {
+        headers: {
+          apikey: 'test-anon-key',
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+      expect(supabase.auth.getUser).not.toHaveBeenCalled();
+    });
+
+    it('asks when Supabase Auth places the link token in another account', async () => {
+      supabase.sessionState.current = {
+        user: { id: 'user-1', email: 'me@example.com' },
+      };
+      verifiedAs('someone-else');
+
+      const service = TestBed.inject(AuthService);
+      const accessToken = unexpired('user-1');
+
+      await expect(
+        service.accountSwitchFromUrl(
+          `http://127.0.0.1:4200/auth/confirm#access_token=${accessToken}&refresh_token=r&type=signup`
+        )
+      ).resolves.toBe('me@example.com');
+    });
+
+    it('does not trust a forged token naming the signed-in account', async () => {
+      supabase.sessionState.current = {
+        user: { id: 'user-1', email: 'me@example.com' },
+      };
+
+      const service = TestBed.inject(AuthService);
+      const forged = unexpired('user-1');
+
+      // Expired, so setSession() would sign in with the foreign refresh token.
+      const expired = token('user-1', 1);
+
+      await expect(
+        service.accountSwitchFromUrl(
+          `http://127.0.0.1:4200/auth/confirm#access_token=${expired}&refresh_token=foreign-refresh&type=signup`
+        )
+      ).resolves.toBe('me@example.com');
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      // Unexpired, but Supabase Auth rejects its signature.
+      await expect(
+        service.accountSwitchFromUrl(
+          `http://127.0.0.1:4200/auth/confirm#access_token=${forged}&refresh_token=foreign-refresh&type=signup`
+        )
+      ).resolves.toBe('me@example.com');
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([verifyUrl]);
+
+      // Without a refresh token the confirmation applies the token hash.
+      fetchMock.mockClear();
+
+      await expect(
+        service.accountSwitchFromUrl(
+          `http://127.0.0.1:4200/auth/confirm?token_hash=foreign-hash&type=email#access_token=${forged}`
+        )
+      ).resolves.toBe('me@example.com');
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      // A check that cannot complete leaves the account unverified.
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+      await expect(
+        service.accountSwitchFromUrl(
+          `http://127.0.0.1:4200/reset-password#access_token=${forged}&refresh_token=foreign-refresh&type=recovery`
+        )
+      ).resolves.toBe('me@example.com');
+
+      expect(supabase.auth.getUser).not.toHaveBeenCalled();
+      expect(supabase.auth.setSession).not.toHaveBeenCalled();
+      expect(supabase.auth.verifyOtp).not.toHaveBeenCalled();
+      expect(supabase.auth.signOut).not.toHaveBeenCalled();
     });
 
     it('asks before a link replaces the session with another account', async () => {
