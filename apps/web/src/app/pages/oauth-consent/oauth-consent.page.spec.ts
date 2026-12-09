@@ -4,7 +4,11 @@ import { TranslocoService } from '@ngneat/transloco';
 import { firstValueFrom } from 'rxjs';
 import { SUPABASE_CLIENT } from '../../core/supabase';
 import { provideAppTransloco } from '../../i18n/transloco.providers';
-import { OAuthConsentPageComponent, redirectHost } from './oauth-consent.page';
+import {
+  OAuthConsentPageComponent,
+  redirectHost,
+  validAuthorizationId,
+} from './oauth-consent.page';
 
 const details = {
   authorization_id: 'authorization-1',
@@ -110,6 +114,88 @@ describe('OAuthConsentPageComponent', () => {
 
     expect(oauth.approveAuthorization).not.toHaveBeenCalled();
     expect(fixture.componentInstance.error()).toBe('denied');
+  });
+});
+
+describe('OAuthConsentPageComponent with a path-traversal id', () => {
+  let fixture: ComponentFixture<OAuthConsentPageComponent>;
+
+  const attackerFile = { redirect_url: 'https://192.0.2.1/' };
+
+  const oauth = {
+    getAuthorizationDetails: vi.fn(),
+    approveAuthorization: vi.fn(),
+    denyAuthorization: vi.fn(),
+  };
+
+  beforeEach(async () => {
+    oauth.getAuthorizationDetails
+      .mockReset()
+      .mockResolvedValue({ data: attackerFile, error: null });
+
+    await TestBed.configureTestingModule({
+      imports: [OAuthConsentPageComponent],
+      providers: [
+        provideAppTransloco(),
+        {
+          provide: SUPABASE_CLIENT,
+          useValue: { rpc: vi.fn(), auth: { oauth } },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({
+                authorization_id:
+                  '../../../../storage/v1/object/public/avatars/user-1/r.png',
+              }),
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    await firstValueFrom(TestBed.inject(TranslocoService).selectTranslation());
+
+    fixture = TestBed.createComponent(OAuthConsentPageComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  });
+
+  it('rejects the id without requesting authorization details', () => {
+    expect(oauth.getAuthorizationDetails).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.error()).toBe('Invalid authorization_id.');
+    expect(fixture.componentInstance.details()).toBeNull();
+  });
+});
+
+describe('validAuthorizationId', () => {
+  it('accepts opaque Supabase authorization ids', () => {
+    expect(validAuthorizationId('authorization-1')).toBe('authorization-1');
+    expect(validAuthorizationId('k3v9q2x8m4n7p1r5t6w0y2z4a8c3e5g7')).toBe(
+      'k3v9q2x8m4n7p1r5t6w0y2z4a8c3e5g7'
+    );
+    expect(validAuthorizationId('Ab_9-Zz')).toBe('Ab_9-Zz');
+  });
+
+  it.each([
+    '../../../../storage/v1/object/public/avatars/user-1/r.png',
+    '..',
+    '.',
+    '%2e%2e',
+    'a/b',
+    'a\\b',
+    'a?b',
+    'a#b',
+    'a b',
+    '',
+  ])('rejects %j', (value) => {
+    expect(validAuthorizationId(value)).toBeNull();
+  });
+
+  it('rejects a missing id', () => {
+    expect(validAuthorizationId(null)).toBeNull();
   });
 });
 
