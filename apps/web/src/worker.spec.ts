@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { webcrypto } from 'node:crypto';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../worker';
 
 describe('HTML fallback at the production Worker', () => {
@@ -182,5 +183,54 @@ describe('bundled brand logos at the production Worker', () => {
     expect(response.status).toBe(404);
     expect(response.headers.get('cache-control')).toBeNull();
     expect(fetchAsset).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Angular service worker script at the production Worker', () => {
+  // Workers provide Web Crypto; the jsdom test environment does not.
+  beforeEach(() => {
+    vi.stubGlobal('crypto', webcrypto);
+
+    return () => vi.unstubAllGlobals();
+  });
+
+  const serveWorker = (env: Record<string, string> = {}) =>
+    worker.fetch(new Request('https://spendist.app/ngsw-worker.js'), {
+      ASSETS: {
+        fetch: async () =>
+          new Response('self.ngsw = true;', {
+            headers: {
+              'Content-Type': 'text/javascript',
+              'Content-Length': '17',
+              ETag: '"build"',
+            },
+          }),
+      },
+      ...env,
+    });
+
+  it('ends the script with a fingerprint of its Content-Security-Policy', async () => {
+    const response = await serveWorker();
+    const body = await response.text();
+
+    expect(body).toMatch(
+      /^self\.ngsw = true;\n\/\/ Content-Security-Policy sha256-[0-9a-f]{64}\n$/
+    );
+    expect(response.headers.get('Content-Length')).toBeNull();
+    expect(response.headers.get('ETag')).toBeNull();
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+  });
+
+  // Browsers reinstall a service worker only when its script's bytes change;
+  // the installed worker keeps the policy it was first served with.
+  it('changes the script when the policy changes', async () => {
+    const first = await (await serveWorker()).text();
+
+    const second = await (
+      await serveWorker({ SUPABASE_URL: 'https://other.example' })
+    ).text();
+
+    expect(first).not.toBe(second);
+    expect(await (await serveWorker()).text()).toBe(first);
   });
 });

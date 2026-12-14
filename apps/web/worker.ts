@@ -261,6 +261,36 @@ const fallbackToIndex = async (
   return env.ASSETS.fetch(fallbackRequest);
 };
 
+// A browser keeps a service worker, and the Content-Security-Policy it was
+// installed with, until the worker script's bytes change. The Angular service
+// worker fetches cross-origin scripts such as Turnstile itself under that
+// policy, so a policy change must reach the script: append its fingerprint.
+const withPolicyFingerprint = async (response: Response): Promise<Response> => {
+  const policy = response.headers.get('Content-Security-Policy') ?? '';
+
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(policy)
+  );
+
+  const fingerprint = [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+
+  const body = `${await response.text()}\n// Content-Security-Policy sha256-${fingerprint}\n`;
+
+  const headers = new Headers(response.headers);
+
+  headers.delete('Content-Length');
+  headers.delete('ETag');
+
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+};
+
 const blogNotFoundResponse = async (
   request: Request,
   env: Env
@@ -338,6 +368,16 @@ export default {
       return withSecurityHeaders(fallbackResponse, request, env);
     }
 
-    return withSecurityHeaders(assetResponse, request, env);
+    const response = withSecurityHeaders(assetResponse, request, env);
+
+    if (
+      url.pathname === '/ngsw-worker.js' &&
+      request.method === 'GET' &&
+      response.status === 200
+    ) {
+      return withPolicyFingerprint(response);
+    }
+
+    return response;
   },
 };
