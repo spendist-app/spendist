@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import type { AuthInfo } from '@modelcontextprotocol/server';
+import {
+  OAuthError,
+  OAuthErrorCode,
+  type AuthInfo,
+} from '@modelcontextprotocol/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SupabaseTokenVerifier } from './auth';
 import type { McpEnvironment } from './config';
@@ -161,6 +165,79 @@ describe('Spendist MCP Worker', () => {
     expect(response.headers.get('www-authenticate')).toContain(
       'resource_metadata="https://mcp.spendist.app/.well-known/oauth-protected-resource/mcp"'
     );
+  });
+
+  // Clients that hide the OAuth challenge still get a JSON-RPC error that
+  // says how to recover.
+  it('explains a missing token as a JSON-RPC error for the request', async () => {
+    const body = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7,
+      method: 'tools/call',
+      params: { name: 'get_profile', arguments: {} },
+    });
+
+    const response = await app.request(
+      env.MCP_RESOURCE_URL,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': String(body.length),
+          Host: 'mcp.spendist.app',
+        },
+        body,
+      },
+      env
+    );
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get('www-authenticate')).toContain(
+      'error="invalid_token"'
+    );
+    expect(await response.json()).toEqual({
+      jsonrpc: '2.0',
+      id: 7,
+      error: {
+        code: -32001,
+        message: expect.stringContaining('Reconnect Spendist'),
+        data: {
+          error: 'invalid_token',
+          error_description: 'Missing Authorization header',
+        },
+      },
+    });
+  });
+
+  it('passes on why a token was rejected', async () => {
+    vi.spyOn(
+      SupabaseTokenVerifier.prototype,
+      'verifyAccessToken'
+    ).mockRejectedValue(
+      new OAuthError(OAuthErrorCode.InvalidToken, 'Expired access token.')
+    );
+
+    const body = { jsonrpc: '2.0', id: 'read-1', method: 'tools/list' };
+
+    const response = await app.request(
+      authorizedRequest(body, {
+        'Content-Length': String(JSON.stringify(body).length),
+      }),
+      undefined,
+      env
+    );
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({
+      id: 'read-1',
+      error: {
+        code: -32001,
+        data: {
+          error: 'invalid_token',
+          error_description: 'Expired access token.',
+        },
+      },
+    });
   });
 
   it('rejects an untrusted browser origin before token verification', async () => {

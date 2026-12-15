@@ -103,6 +103,67 @@ function handlerFor(env: McpEnvironment): McpHttpHandler {
   return handler;
 }
 
+/**
+ * Some MCP clients show only a generic internal error for a 401 challenge.
+ * The challenge keeps its status and WWW-Authenticate header, so OAuth
+ * discovery is unchanged; its body becomes a JSON-RPC error that says how to
+ * recover.
+ */
+const AUTHORIZATION_REQUIRED_MESSAGE =
+  'Spendist MCP authorization is missing or expired. Reconnect Spendist in your MCP client settings and sign in again.';
+
+/** Request bodies above this size are not parsed only to echo their id. */
+const MAX_CHALLENGE_ID_BODY = 64 * 1024;
+
+const RequestId = z.object({ id: z.union([z.string(), z.number()]) });
+
+const OAuthChallengeBody = z.object({
+  error: z.string(),
+  error_description: z.string().optional(),
+});
+
+async function requestId(request: Request): Promise<string | number | null> {
+  const length = Number(request.headers.get('Content-Length'));
+
+  if (!Number.isSafeInteger(length) || length <= 0) return null;
+
+  if (length > MAX_CHALLENGE_ID_BODY) return null;
+
+  try {
+    return RequestId.parse(await request.clone().json()).id;
+  } catch {
+    return null;
+  }
+}
+
+async function readableAuthChallenge(
+  request: Request,
+  challenge: Response
+): Promise<Response> {
+  if (challenge.status !== 401) return challenge;
+
+  const oauth = OAuthChallengeBody.safeParse(
+    await challenge.json().catch(() => null)
+  );
+
+  const headers = new Headers(challenge.headers);
+
+  headers.delete('Content-Length');
+
+  return Response.json(
+    {
+      jsonrpc: '2.0',
+      id: await requestId(request),
+      error: {
+        code: -32001,
+        message: AUTHORIZATION_REQUIRED_MESSAGE,
+        ...(oauth.success && { data: oauth.data }),
+      },
+    },
+    { status: 401, headers }
+  );
+}
+
 function metadataDocumentResponse<T>(request: Request, metadata: T): Response {
   const headers = { 'Access-Control-Allow-Origin': '*' };
 
@@ -171,7 +232,9 @@ app.all('/mcp', async (context) => {
 
   const auth = await gate(context.req.raw);
 
-  if (auth instanceof Response) return auth;
+  if (auth instanceof Response) {
+    return readableAuthChallenge(context.req.raw, auth);
+  }
 
   return handlerFor(env).fetch(context.req.raw, { authInfo: auth });
 });
