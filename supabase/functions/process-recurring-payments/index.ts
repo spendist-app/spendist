@@ -19,6 +19,13 @@ const recurringTransactionSchema = z.object({
   is_paused: z.boolean(),
 });
 
+// Tokens of connected OAuth apps carry `client_id`; the access-token hook sets
+// `spendist_mcp_write` to true only when the user allowed the app to write.
+const accessTokenClaimsSchema = z.object({
+  client_id: z.string().nullish(),
+  spendist_mcp_write: z.boolean().nullish(),
+});
+
 type RequestBody = {
   recurringId?: string;
   backfill?: boolean;
@@ -139,6 +146,12 @@ async function handleRequest(request: Request): Promise<Response> {
 
     if (userError || !userData.user) {
       return json({ error: 'Unauthorized' }, 401);
+    }
+
+    // Bookings run with the service role, so the database cannot see that a
+    // connected app without the user's write grant asked for them.
+    if (!tokenMayWrite(token)) {
+      return json({ error: 'Forbidden' }, 403);
     }
 
     ownerId = userData.user.id;
@@ -317,6 +330,21 @@ function floorToMinute(value: Date): Date {
   next.setUTCSeconds(0, 0);
 
   return next;
+}
+
+// Call only with a token that Supabase Auth has already verified.
+function tokenMayWrite(token: string): boolean {
+  try {
+    const payload = (token.split('.')[1] ?? '')
+      .replace(/-/g, '+')
+      .replace(/_/g, '/');
+
+    const claims = accessTokenClaimsSchema.parse(JSON.parse(atob(payload)));
+
+    return !claims.client_id || claims.spendist_mcp_write === true;
+  } catch {
+    return false;
+  }
 }
 
 function isoDate(value: Date): string {

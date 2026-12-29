@@ -21,6 +21,18 @@ interface OAuthAuthorizationDetails {
   scope: string;
 }
 
+/**
+ * auth-js inserts the authorization id into the Auth request path without
+ * encoding it. Only characters that cannot leave that path segment are
+ * accepted (no `/`, `.`, `%`, `?` or `#`), so a crafted id cannot point the
+ * authenticated request at another resource on the Supabase origin.
+ */
+const AUTHORIZATION_ID = /^[A-Za-z0-9_-]+$/;
+
+export function validAuthorizationId(value: string | null): string | null {
+  return value !== null && AUTHORIZATION_ID.test(value) ? value : null;
+}
+
 export function redirectHost(uri: string | undefined): string | null {
   if (!uri) return null;
 
@@ -53,9 +65,13 @@ export class OAuthConsentPageComponent {
     redirectHost(this.details()?.redirect_uri)
   );
 
-  private readonly authorizationId =
+  private readonly requestedAuthorizationId =
     this.route.snapshot.queryParamMap.get('authorization_id') ??
     this.route.snapshot.queryParamMap.get('authorizationId');
+
+  private readonly authorizationId = validAuthorizationId(
+    this.requestedAuthorizationId
+  );
 
   constructor() {
     afterNextRender(() => void this.load());
@@ -110,7 +126,11 @@ export class OAuthConsentPageComponent {
 
   private async load(): Promise<void> {
     if (!this.authorizationId) {
-      this.error.set('Missing authorization_id.');
+      this.error.set(
+        this.requestedAuthorizationId
+          ? 'Invalid authorization_id.'
+          : 'Missing authorization_id.'
+      );
       this.loading.set(false);
 
       return;

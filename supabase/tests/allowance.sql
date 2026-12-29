@@ -582,6 +582,10 @@ declare
   v_child_connection uuid;
   v_teen_connection uuid;
   v_blocked boolean := false;
+  v_payer_transaction_id uuid;
+  v_recurring_id uuid;
+  v_statement text;
+  v_error text;
 begin
   -- Earlier blocks set request.jwt.claim.sub, which auth.uid() prefers.
   perform set_config('request.jwt.claim.sub', '', true);
@@ -680,7 +684,64 @@ begin
   values (
     v_payer, v_category_id, v_wallet_id, 'Harden weekly allowance',
     '2026-06-01', '0 8 * * 4', 5, 'fixed', 'PLN', 'expense', 'allowance', v_child_connection
-  );
+  )
+  returning id into v_recurring_id;
+
+  -- A connected app the user approved read-only cannot change Allowance
+  -- records through the SECURITY DEFINER RPCs either.
+  select id into v_payer_transaction_id from public.transactions
+  where owner_id = v_payer and description = 'Harden child allowance'
+    and allowance_role = 'payer';
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', v_payer, 'client_id', 'read-only-app', 'spendist_mcp_write', false
+  )::text, true);
+  foreach v_statement in array array[
+    format(
+      'select public.create_allowance_transaction(%L, %L, %L, %L, %L, 10, %L, null, %L)',
+      v_child_connection, v_category_id, v_wallet_id, '2026-06-03 08:00:00+00',
+      'Read-only allowance', 'PLN', '{}'
+    ),
+    format(
+      'select public.update_allowance_transaction(%L, %L, %L, %L, %L, 999, %L, null)',
+      v_payer_transaction_id, v_category_id, v_wallet_id, '2026-06-01 08:00:00+00',
+      'Harden child allowance', 'PLN'
+    ),
+    format('select public.delete_allowance_transaction(%L)', v_payer_transaction_id),
+    format(
+      'select public.create_allowance_recipient_expense(%L, %L, %L, 4, %L)',
+      v_child_connection, '2026-06-03 10:00:00+00', 'Read-only snack', 'PLN'
+    ),
+    format(
+      'select public.enqueue_recurring_transaction(%L, %L)',
+      v_recurring_id, '2026-06-04 08:00:00+00'
+    ),
+    format('select public.disconnect_allowance_connection(%L)', v_child_connection)
+  ] loop
+    v_error := null;
+    begin
+      execute v_statement;
+    exception when insufficient_privilege then
+      v_error := sqlerrm;
+    end;
+    if v_error is distinct from 'This client has no write access to Spendist' then
+      raise exception 'Read-only OAuth client was not refused: % (%)', v_statement, v_error;
+    end if;
+  end loop;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_payer)::text, true);
+
+  if not exists (
+    select 1 from public.allowance_connections
+    where id = v_child_connection and status = 'active'
+  ) or not exists (
+    select 1 from public.transactions
+    where id = v_payer_transaction_id and amount = 20
+  ) or exists (
+    select 1 from public.transactions
+    where owner_id = v_payer
+      and (description = 'Read-only allowance' or recurring_transaction_id = v_recurring_id)
+  ) then
+    raise exception 'A refused read-only OAuth client write changed Allowance data';
+  end if;
 end;
 $$;
 

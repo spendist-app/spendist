@@ -98,7 +98,16 @@ export class RecurringPaymentListComponent {
     const minuteNumber = this.clampCronNumber(minute, 0, 59, 0);
 
     if (month !== '*') {
-      return transaction.schedule;
+      if (!/^\d+$/.test(month) || !/^\d+$/.test(dayOfMonth)) {
+        return transaction.schedule;
+      }
+
+      return this.yearlyScheduleLabel(
+        hourNumber,
+        minuteNumber,
+        this.clampCronNumber(dayOfMonth, 1, 31, 1),
+        this.clampCronNumber(month, 1, 12, 1)
+      );
     }
 
     if (dayOfMonth === '*' && dayOfWeek === '*') {
@@ -325,6 +334,38 @@ export class RecurringPaymentListComponent {
     end.setHours(23, 59, 59, 999);
 
     return this.now().getTime() > end.getTime();
+  }
+
+  private yearlyScheduleLabel(
+    hour: number,
+    minute: number,
+    day: number,
+    month: number
+  ): string {
+    const now = new Date();
+
+    let date = new Date(
+      Date.UTC(now.getUTCFullYear(), month - 1, day, hour, minute)
+    );
+
+    if (date.getTime() < now.getTime()) {
+      date = new Date(
+        Date.UTC(now.getUTCFullYear() + 1, month - 1, day, hour, minute)
+      );
+    }
+
+    const locale = this.transloco.getActiveLang() === 'pl' ? 'pl-PL' : 'en';
+
+    return this.transloco.translate(
+      'modules.recurringPayments.list.schedule.yearly',
+      {
+        date: new Intl.DateTimeFormat(locale, {
+          day: 'numeric',
+          month: 'long',
+        }).format(date),
+        time: this.formatTime(date),
+      }
+    );
   }
 
   private utcDailyScheduleToLocal(

@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { PostgrestError, Session, User } from '@supabase/supabase-js';
-import { SUPABASE_CLIENT } from './supabase';
+import { SUPABASE_CLIENT, SUPABASE_CONFIG } from './supabase';
 import { ensureDefaultCategoriesForUser } from './default-categories';
 import { DEFAULT_LANGUAGE } from '../i18n/languages';
 import { logError } from './logger';
@@ -16,6 +16,9 @@ import { safeAuthReturnUrl } from './auth-return-url';
 import { LEGAL_VERSION } from '../pages/legal/legal-content.generated';
 
 const DEFAULT_CURRENCY_ID = 1;
+
+// Covers the time between checking an email link and applying it.
+const LINK_TOKEN_EXPIRY_MARGIN_SECONDS = 60;
 
 interface AuthState {
   session: Session | null;
@@ -72,6 +75,7 @@ export interface AccountDeletionResult {
 })
 export class AuthService implements OnDestroy {
   private readonly supabase = inject(SUPABASE_CLIENT);
+  private readonly supabaseConfig = inject(SUPABASE_CONFIG);
   private readonly environmentInjector = inject(EnvironmentInjector);
   private readonly defaultCategorySeeds = new Map<string, Promise<void>>();
 
@@ -150,6 +154,8 @@ export class AuthService implements OnDestroy {
 
   // Returns the signed-in email when applying the credentials in this email link
   // would replace the current session with a different (or unknown) account.
+  // Credentials are checked in the order the confirmation and recovery flows
+  // apply them; only an account verified by Supabase Auth skips the prompt.
   async accountSwitchFromUrl(url: string): Promise<string | null> {
     const { data } = await this.supabase.auth.getSession();
     const current = data.session?.user;
@@ -159,17 +165,63 @@ export class AuthService implements OnDestroy {
     }
 
     const params = authUrlParams(url);
-    const accessToken = params.get('access_token');
 
-    if (accessToken) {
-      return tokenSubject(accessToken) === current.id
+    if (params.has('code')) {
+      return current.email ?? '';
+    }
+
+    const accessToken = params.get('access_token');
+    const refreshToken = params.get('refresh_token');
+
+    if (accessToken && refreshToken) {
+      return (await this.linkSessionUserId(accessToken)) === current.id
         ? null
         : current.email ?? '';
     }
 
-    return params.has('code') || params.has('token_hash')
+    return params.has('access_token') || params.has('token_hash')
       ? current.email ?? ''
       : null;
+  }
+
+  // The account setSession() would sign in with this link access token, as
+  // verified by Supabase Auth, or null when it cannot be verified in advance.
+  // setSession() uses the access token only while it is unexpired; otherwise
+  // it redeems the refresh token, whose account is unknown until then.
+  private async linkSessionUserId(
+    accessToken: string
+  ): Promise<string | null> {
+    const expiresAt = tokenExpiry(accessToken);
+
+    if (
+      expiresAt === null ||
+      expiresAt <= Date.now() / 1000 + LINK_TOKEN_EXPIRY_MARGIN_SECONDS
+    ) {
+      return null;
+    }
+
+    // A plain request rather than auth.getUser(jwt): the client drops the
+    // signed-in session when the server answers that a token's session is gone.
+    try {
+      const { url, anonKey } = this.supabaseConfig;
+      const baseUrl = url.endsWith('/') ? url : `${url}/`;
+
+      const response = await fetch(new URL('auth/v1/user', baseUrl).href, {
+        headers: { apikey: anonKey, Authorization: `Bearer ${accessToken}` },
+      });
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const user = z
+        .object({ id: z.string() })
+        .safeParse(await response.json());
+
+      return user.success ? user.data.id : null;
+    } catch {
+      return null;
+    }
   }
 
   async signOutLocally(): Promise<void> {
@@ -658,15 +710,16 @@ function authUrlParams(url: string): URLSearchParams {
   return params;
 }
 
-// Reads the user id from an access token without verifying it; used only to
-// compare accounts, never to authorize anything.
-function tokenSubject(token: string): string | null {
+// Reads the expiry from an access token without verifying it, as setSession()
+// does to choose between the access and the refresh token; never trusted for
+// who the token belongs to.
+function tokenExpiry(token: string): number | null {
   try {
     const payload = token.split('.')[1] ?? '';
     const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
-    const claims = z.object({ sub: z.string() }).safeParse(JSON.parse(json));
+    const claims = z.object({ exp: z.number() }).safeParse(JSON.parse(json));
 
-    return claims.success ? claims.data.sub : null;
+    return claims.success ? claims.data.exp : null;
   } catch {
     return null;
   }

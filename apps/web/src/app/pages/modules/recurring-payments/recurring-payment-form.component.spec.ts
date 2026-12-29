@@ -287,6 +287,59 @@ describe('RecurringPaymentFormComponent', () => {
     );
   });
 
+  it('builds a yearly cron from the month, day and time', () => {
+    const fixture = TestBed.createComponent(RecurringPaymentFormComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component['updateScheduleFrequency'](changeEvent('yearly', 'select'));
+    component['updateScheduleTime'](changeEvent('09:30', 'input'));
+    component['form'].controls.scheduleMonth.setValue(3);
+    component['updateScheduleDayOfMonth'](changeEvent('15', 'input'));
+
+    expect(component['form'].controls.schedule.value).toBe(
+      yearlyCronForLocalTime(3, 15, '09:30')
+    );
+  });
+
+  it('caps the yearly day at the length of the chosen month', () => {
+    const fixture = TestBed.createComponent(RecurringPaymentFormComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component['updateScheduleFrequency'](changeEvent('yearly', 'select'));
+    component['updateScheduleDayOfMonth'](changeEvent('31', 'input'));
+    component['form'].controls.scheduleMonth.setValue(2);
+
+    expect(component['form'].controls.scheduleDayOfMonth.value).toBe(28);
+    expect(component['form'].controls.schedule.value).toBe(
+      yearlyCronForLocalTime(2, 28, '12:00')
+    );
+  });
+
+  it('shows a month select for a yearly schedule', () => {
+    const fixture = TestBed.createComponent(RecurringPaymentFormComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    const compiled = fixtureElement(fixture);
+
+    expect(compiled.querySelector('#recurring-schedule-month')).toBeNull();
+
+    fixture.componentInstance['updateScheduleFrequency'](
+      changeEvent('yearly', 'select')
+    );
+    fixture.detectChanges();
+
+    const month = requiredValue(
+      compiled.querySelector<HTMLSelectElement>('#recurring-schedule-month')
+    );
+
+    expect(month.options).toHaveLength(12);
+  });
+
   it('keeps schedule state in sync when the frequency select changes in the DOM', () => {
     const fixture = TestBed.createComponent(RecurringPaymentFormComponent);
     fixture.componentRef.setInput('open', true);
@@ -439,6 +492,47 @@ describe('RecurringPaymentFormComponent', () => {
         logo: { value: 'simple-icons:openai:412991', pending: null },
       })
     );
+  });
+
+  it('restores a yearly schedule when editing', () => {
+    const fixture = TestBed.createComponent(RecurringPaymentFormComponent);
+    const store = TestBed.inject(RecurringPaymentsStoreStub);
+    const schedule = yearlyCronForLocalTime(11, 20, '08:15');
+
+    store.isEditing.set(true);
+    store.editingRecurring.set({
+      id: 'recurring-1',
+      ownerId: 'owner-1',
+      name: 'Car insurance',
+      categoryId: 'food',
+      amount: 1200,
+      amountMode: 'fixed',
+      walletId: 'wallet-1',
+      direction: 'expense',
+      startDate: new Date('2026-06-10T00:00:00.000Z'),
+      endDate: null,
+      schedule,
+      tags: [],
+      currency: 'USD',
+      exchangeRate: null,
+      category: null,
+      walletName: 'Main',
+      isPaused: false,
+      pausedAt: null,
+      sourceModule: 'standard',
+      allowanceConnectionId: null,
+      logo: null,
+    });
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    const { controls } = fixture.componentInstance['form'];
+
+    expect(controls.scheduleFrequency.value).toBe('yearly');
+    expect(controls.scheduleMonth.value).toBe(11);
+    expect(controls.scheduleDayOfMonth.value).toBe(20);
+    expect(controls.scheduleTime.value).toBe('08:15');
+    expect(controls.schedule.value).toBe(schedule);
   });
 
   it('shows validation feedback instead of making save inert', async () => {
@@ -602,6 +696,24 @@ function monthlyCronForLocalTime(dayOfMonth: number, time: string): string {
   );
 
   return `${minute} ${hour} ${utcDayOfMonth} * *`;
+}
+
+function yearlyCronForLocalTime(
+  month: number,
+  dayOfMonth: number,
+  time: string
+): string {
+  const [hour, minute] = time.split(':').map(Number);
+  const now = new Date();
+  let date = new Date(now.getFullYear(), month - 1, dayOfMonth, hour, minute);
+
+  if (date.getTime() < now.getTime()) {
+    date = new Date(now.getFullYear() + 1, month - 1, dayOfMonth, hour, minute);
+  }
+
+  return `${date.getUTCMinutes()} ${date.getUTCHours()} ${date.getUTCDate()} ${
+    date.getUTCMonth() + 1
+  } *`;
 }
 
 function utcPartsForLocalTime(

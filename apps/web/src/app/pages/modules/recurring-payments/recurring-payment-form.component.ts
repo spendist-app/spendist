@@ -46,7 +46,9 @@ import { LogoFieldComponent } from '../../../shared/logo/logo-field.component';
 import { LogoService } from '../../../shared/logo/logo.service';
 import { type LogoDraft, emptyLogoDraft } from '../../../shared/logo/logo';
 
-type ScheduleFrequency = 'daily' | 'weekly' | 'monthly';
+type ScheduleFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
 type RecurringFormGroup = FormGroup<{
   readonly name: FormControl<string>;
@@ -62,6 +64,7 @@ type RecurringFormGroup = FormGroup<{
   readonly scheduleTime: FormControl<string>;
   readonly scheduleDayOfWeek: FormControl<string>;
   readonly scheduleDayOfMonth: FormControl<number>;
+  readonly scheduleMonth: FormControl<number>;
   readonly walletId: FormControl<string>;
   readonly tagIds: FormControl<string[]>;
 }>;
@@ -140,6 +143,9 @@ export class RecurringPaymentFormComponent {
     scheduleDayOfMonth: new FormControl(1, {
       nonNullable: true,
     }),
+    scheduleMonth: new FormControl(1, {
+      nonNullable: true,
+    }),
     tagIds: new FormControl<string[]>([], {
       nonNullable: true,
     }),
@@ -156,6 +162,8 @@ export class RecurringPaymentFormComponent {
   readonly scheduleTimeControl = this.form.controls.scheduleTime;
   readonly scheduleDayOfWeekControl = this.form.controls.scheduleDayOfWeek;
   readonly scheduleDayOfMonthControl = this.form.controls.scheduleDayOfMonth;
+  readonly scheduleMonthControl = this.form.controls.scheduleMonth;
+  readonly scheduleMonths = MONTHS;
   readonly startDateControl = this.form.controls.startDate;
   readonly selectedTagSelections = signal<readonly TagPickerSelection[]>([]);
   protected readonly logoDraft = signal<LogoDraft>(emptyLogoDraft());
@@ -296,6 +304,12 @@ export class RecurringPaymentFormComponent {
         }
 
         this.syncScheduleControl();
+      });
+
+    this.scheduleMonthControl.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        this.setScheduleDayOfMonth(this.scheduleDayOfMonthControl.value, false);
       });
 
     effect(() => {
@@ -546,6 +560,9 @@ export class RecurringPaymentFormComponent {
   readonly isMonthlySchedule = computed(
     () => this.scheduleFrequencyView() === 'monthly'
   );
+  readonly isYearlySchedule = computed(
+    () => this.scheduleFrequencyView() === 'yearly'
+  );
 
   updateScheduleFrequency(event: Event): void {
     const target =
@@ -553,7 +570,12 @@ export class RecurringPaymentFormComponent {
 
     const value = target?.value;
 
-    if (value === 'daily' || value === 'weekly' || value === 'monthly') {
+    if (
+      value === 'daily' ||
+      value === 'weekly' ||
+      value === 'monthly' ||
+      value === 'yearly'
+    ) {
       this.setScheduleFrequency(value);
     }
   }
@@ -577,6 +599,23 @@ export class RecurringPaymentFormComponent {
       event.target instanceof HTMLInputElement ? event.target : null;
 
     this.setScheduleDayOfMonth(this.normalizeDayOfMonth(target?.value ?? 1));
+  }
+
+  monthLabel(month: number): string {
+    const locale = this.transloco.getActiveLang() === 'pl' ? 'pl-PL' : 'en';
+
+    return new Intl.DateTimeFormat(locale, {
+      month: 'long',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(2001, month - 1, 1)));
+  }
+
+  // Reads the controls, not signals: effects that reset or restore the form
+  // call this and must not start tracking the schedule frequency.
+  maxDayOfScheduleMonth(): number {
+    return this.scheduleFrequencyControl.value === 'yearly'
+      ? daysInYearlyMonth(this.scheduleMonthControl.value)
+      : 31;
   }
 
   private replaceLogoDraft(draft: LogoDraft): void {
@@ -603,6 +642,7 @@ export class RecurringPaymentFormComponent {
         scheduleTime: '12:00',
         scheduleDayOfWeek: '1',
         scheduleDayOfMonth: 1,
+        scheduleMonth: 1,
         tagIds: [],
       },
       { emitEvent: false }
@@ -614,6 +654,7 @@ export class RecurringPaymentFormComponent {
     this.setScheduleFrequency('monthly', false);
     this.setScheduleTime('12:00', false);
     this.setScheduleDayOfWeek('1', false);
+    this.setScheduleMonth(1, false);
     this.setScheduleDayOfMonth(1, false);
     this.syncAmountValidators('fixed');
     this.syncScheduleControl();
@@ -757,6 +798,10 @@ export class RecurringPaymentFormComponent {
       return `${utc.minute} ${utc.hour} * * ${utc.dayOfWeek}`;
     }
 
+    if (this.scheduleFrequencyControl.value === 'yearly') {
+      return `${utc.minute} ${utc.hour} ${utc.dayOfMonth} ${utc.month} *`;
+    }
+
     return `${utc.minute} ${utc.hour} ${utc.dayOfMonth} * *`;
   }
 
@@ -770,15 +815,28 @@ export class RecurringPaymentFormComponent {
     }
 
     const [minute, hour, dayOfMonth, month, dayOfWeek] = parts;
+    const hourNumber = this.clampCronNumber(hour, 0, 23, 12);
+    const minuteNumber = this.clampCronNumber(minute, 0, 59, 0);
 
     if (month !== '*') {
+      if (isSingleCronValue(month) && isSingleCronValue(dayOfMonth)) {
+        const local = utcYearlyScheduleToLocal(
+          hourNumber,
+          minuteNumber,
+          this.clampCronNumber(dayOfMonth, 1, 31, 1),
+          this.clampCronNumber(month, 1, 12, 1)
+        );
+
+        this.setScheduleFrequency('yearly', false);
+        this.setScheduleMonth(local.month, false);
+        this.setScheduleDayOfMonth(local.dayOfMonth, false);
+        this.setScheduleTime(this.formatTime(local.date), false);
+      }
+
       this.syncScheduleControl();
 
       return;
     }
-
-    const hourNumber = this.clampCronNumber(hour, 0, 23, 12);
-    const minuteNumber = this.clampCronNumber(minute, 0, 59, 0);
 
     if (dayOfMonth === '*' && dayOfWeek === '*') {
       const local = this.utcDailyScheduleToLocal(hourNumber, minuteNumber);
@@ -848,7 +906,7 @@ export class RecurringPaymentFormComponent {
   }
 
   private normalizeDayOfMonth(value: string | number): number {
-    return this.clampCronNumber(value, 1, 31, 1);
+    return this.clampCronNumber(value, 1, this.maxDayOfScheduleMonth(), 1);
   }
 
   private setScheduleFrequency(
@@ -861,7 +919,7 @@ export class RecurringPaymentFormComponent {
       this.scheduleFrequencyControl.setValue(value, { emitEvent });
     }
 
-    this.syncScheduleControl();
+    this.setScheduleDayOfMonth(this.scheduleDayOfMonthControl.value, false);
   }
 
   private setScheduleTime(value: string, emitEvent = true): void {
@@ -893,6 +951,16 @@ export class RecurringPaymentFormComponent {
     }
 
     this.syncScheduleControl();
+  }
+
+  private setScheduleMonth(value: string | number, emitEvent = true): void {
+    const month = this.clampCronNumber(value, 1, 12, 1);
+
+    if (this.scheduleMonthControl.value !== month) {
+      this.scheduleMonthControl.setValue(month, { emitEvent });
+    }
+
+    this.setScheduleDayOfMonth(this.scheduleDayOfMonthControl.value, emitEvent);
   }
 
   private clampCronNumber(
@@ -950,6 +1018,13 @@ export class RecurringPaymentFormComponent {
       );
 
       localDate = this.localDateForMonthlyDay(targetDay, hour, minute);
+    } else if (frequency === 'yearly') {
+      localDate = localDateForYearlyDay(
+        this.normalizeDayOfMonth(this.scheduleDayOfMonthControl.value),
+        this.scheduleMonthControl.value,
+        hour,
+        minute
+      );
     } else {
       localDate = new Date(
         now.getFullYear(),
@@ -967,6 +1042,7 @@ export class RecurringPaymentFormComponent {
       minute: localDate.getUTCMinutes(),
       dayOfWeek: localDate.getUTCDay(),
       dayOfMonth: localDate.getUTCDate(),
+      month: localDate.getUTCMonth() + 1,
     };
   }
 
@@ -1101,6 +1177,64 @@ interface LocalScheduleToUtcResult {
   readonly minute: number;
   readonly dayOfWeek: number;
   readonly dayOfMonth: number;
+  readonly month: number;
+}
+
+interface YearlyScheduleDate {
+  readonly date: Date;
+  readonly dayOfMonth: number;
+  readonly month: number;
+}
+
+// February is capped at 28 so a yearly schedule runs every year, not only in
+// leap years.
+function daysInYearlyMonth(month: number): number {
+  return month === 2 ? 28 : new Date(Date.UTC(2001, month, 0)).getUTCDate();
+}
+
+function isSingleCronValue(field: string): boolean {
+  return /^\d+$/.test(field);
+}
+
+// The next local occurrence keeps the UTC offset of the date the schedule
+// actually runs on, so a fixed yearly date is not shifted by daylight saving.
+function localDateForYearlyDay(
+  day: number,
+  month: number,
+  hour: number,
+  minute: number
+): Date {
+  const now = new Date();
+  const candidate = new Date(now.getFullYear(), month - 1, day, hour, minute);
+
+  return candidate.getTime() < now.getTime()
+    ? new Date(now.getFullYear() + 1, month - 1, day, hour, minute)
+    : candidate;
+}
+
+function utcYearlyScheduleToLocal(
+  hour: number,
+  minute: number,
+  day: number,
+  month: number
+): YearlyScheduleDate {
+  const now = new Date();
+
+  let date = new Date(
+    Date.UTC(now.getUTCFullYear(), month - 1, day, hour, minute)
+  );
+
+  if (date.getTime() < now.getTime()) {
+    date = new Date(
+      Date.UTC(now.getUTCFullYear() + 1, month - 1, day, hour, minute)
+    );
+  }
+
+  return {
+    date,
+    dayOfMonth: date.getDate(),
+    month: date.getMonth() + 1,
+  };
 }
 
 interface UtcDailyScheduleToLocalResult {

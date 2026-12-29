@@ -1764,11 +1764,13 @@ const en = {
             hint: 'Saved as cron: {{cron}}',
             time: 'Execution time',
             dayOfMonth: 'Day',
+            month: 'Month',
             dayOfWeek: 'Day of week',
             frequency: {
               daily: 'Daily',
               weekly: 'Weekly',
               monthly: 'Monthly',
+              yearly: 'Yearly',
             },
             weekdays: {
               monday: 'Monday',
@@ -1854,6 +1856,7 @@ const en = {
           daily: 'Daily at {{ time }}',
           weekly: 'Every {{ day }} at {{ time }}',
           monthly: 'Monthly on day {{ day }} at {{ time }}',
+          yearly: 'Yearly on {{ date }} at {{ time }}',
         },
         weekdays: {
           monday: 'Monday',

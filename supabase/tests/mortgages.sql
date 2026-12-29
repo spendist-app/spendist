@@ -18,6 +18,7 @@ declare
   v_owner constant uuid := '30000000-0000-0000-0000-000000000001';
   v_wallet uuid; v_group uuid; v_category uuid; v_loan uuid; v_entry uuid;
   v_blocked boolean := false;
+  v_statement text; v_error text;
 begin
   perform set_config('request.jwt.claim.sub', v_owner::text, true);
   select id into v_wallet from public.wallets where owner_id = v_owner and is_default;
@@ -48,6 +49,31 @@ begin
       and (category_transaction_count <> 0 or category_total_amount <> 0)
   ) then
     raise exception 'Planned mortgage installment leaked into category filters';
+  end if;
+
+  -- A connected app the user approved read-only cannot detach or rebuild the
+  -- mortgage transactions through these SECURITY DEFINER RPCs.
+  perform set_config('request.jwt.claims', json_build_object(
+    'sub', v_owner, 'role', 'authenticated',
+    'client_id', 'read-only-client', 'spendist_mcp_write', false
+  )::text, true);
+  foreach v_statement in array array[
+    format('select public.detach_mortgage_transactions(%L)', v_loan),
+    format('select public.sync_mortgage_transactions(%L)', v_loan)
+  ] loop
+    v_error := null;
+    begin
+      execute v_statement;
+    exception when insufficient_privilege then
+      v_error := sqlerrm;
+    end;
+    if v_error is distinct from 'This client has no write access to Spendist' then
+      raise exception 'Read-only OAuth client was not refused: % (%)', v_statement, v_error;
+    end if;
+  end loop;
+  perform set_config('request.jwt.claims', '', true);
+  if not exists(select 1 from public.transactions where mortgage_schedule_entry_id = v_entry) then
+    raise exception 'Read-only OAuth client removed mortgage transactions';
   end if;
 
   begin

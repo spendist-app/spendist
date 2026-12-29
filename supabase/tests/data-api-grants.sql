@@ -83,6 +83,27 @@ begin
     raise exception 'Classify Data API grants for new public table %', v_table;
   end loop;
 
+  -- An OAuth client the user approved read-only must not change user data on
+  -- any path (Data API or SECURITY DEFINER RPC). Shared reference tables are
+  -- written only by the service role.
+  for v_table in
+    select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relkind in ('r','p')
+      and c.relname <> all(array[
+        'currencies','exchange_rates','exchange_rate_sync_runs','wibor_rates'
+      ])
+      and not exists (
+        select 1 from pg_trigger t
+        where t.tgrelid=c.oid
+          and t.tgfoid='public.reject_read_only_oauth_client_write()'::regprocedure
+          and t.tgenabled <> 'D'
+          -- 31 = row-level BEFORE INSERT, DELETE and UPDATE.
+          and t.tgtype & 31 = 31
+      )
+  loop
+    raise exception 'public.% accepts writes from read-only OAuth clients', v_table;
+  end loop;
+
   for v_table in
     select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='public' and c.relkind in ('r','p')

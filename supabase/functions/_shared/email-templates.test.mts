@@ -201,7 +201,9 @@ test('frequency labels cover recurring form schedules only', () => {
   assert.equal(frequencyLabel('30 6 * * *', 'pl'), 'Codziennie');
   assert.equal(frequencyLabel('0 12 * * 1', 'en'), 'Weekly');
   assert.equal(frequencyLabel('0 12 1 * *', 'pl'), 'Co miesiąc');
-  assert.equal(frequencyLabel('0 12 1 6 *', 'pl'), null);
+  assert.equal(frequencyLabel('0 12 1 6 *', 'pl'), 'Co roku');
+  assert.equal(frequencyLabel('0 12 1 6 *', 'en'), 'Yearly');
+  assert.equal(frequencyLabel('0 12 1 6,12 *', 'pl'), null);
   assert.equal(frequencyLabel(undefined, 'pl'), null);
 });
 

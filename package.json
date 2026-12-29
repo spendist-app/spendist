@@ -35,6 +35,7 @@
     "demo:seed:apply": "dotenv -e .env -e .env.demo.local -- node tools/demo-seed/cli.mjs --apply",
     "demo:seed:test": "node --test tools/demo-seed/demo-seed.test.mjs",
     "db:test:allowance": "docker exec -i supabase_db_spendist-app psql -v ON_ERROR_STOP=1 -U postgres -d postgres < supabase/tests/allowance.sql",
+    "db:test:categories": "docker exec -i supabase_db_spendist-app psql -v ON_ERROR_STOP=1 -U postgres -d postgres < supabase/tests/categories.sql",
     "db:test:mcp": "docker exec -i supabase_db_spendist-app psql -v ON_ERROR_STOP=1 -U postgres -d postgres < supabase/tests/mcp.sql",
     "db:test:mortgages": "docker exec -i supabase_db_spendist-app psql -v ON_ERROR_STOP=1 -U postgres -d postgres < supabase/tests/mortgages.sql",
     "db:test:places": "docker exec -i supabase_db_spendist-app psql -v ON_ERROR_STOP=1 -U postgres -d postgres < supabase/tests/places.sql",
