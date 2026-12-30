@@ -124,6 +124,23 @@ describe('SettingsPageComponent editor dialog', () => {
     return { fixture, component, dialog };
   }
 
+  it('places the legal links below the settings content', () => {
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+
+    fixture.componentInstance['activePanel'].set('categoryGroups');
+    fixture.detectChanges();
+
+    const page = requiredValue(
+      fixtureElement(fixture).querySelector('section')
+    );
+
+    const legalLinks = requiredValue(page.lastElementChild);
+
+    expect(
+      [...legalLinks.querySelectorAll('a')].map((link) => link.pathname)
+    ).toEqual(['/regulamin', '/polityka-prywatnosci']);
+  });
+
   it('opens the editor as a native modal without manual dialog attributes', async () => {
     const { dialog } = await openGroupEditor();
 

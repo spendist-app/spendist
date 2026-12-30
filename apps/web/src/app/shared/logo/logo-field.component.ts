@@ -21,6 +21,7 @@ import { type LogoDraft, emptyLogoDraft } from './logo';
 @Component({
   standalone: true,
   selector: 'app-logo-field',
+  host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslocoPipe, LogoComponent, LogoPickerComponent],
   template: `

@@ -89,8 +89,7 @@ const pl = {
   },
   emailPreferences: {
     title: 'Powiadomienia mailowe',
-    description:
-      'Opcjonalny mail zawiera szczegóły powiadomienia, np. nazwę, kwotę, datę, portfel i kategorię płatności cyklicznej, oraz link do Spendist. Wiadomości logowania i zaproszenia pozostają niezbędne. Wszystkie maile współdzielą limit 100 odbiorców w ruchomych 24 godzinach.',
+    description: 'Maile zawierają szczegóły, np. kwotę, portfel i kategorię.',
     label: 'Wysyłaj mi powiadomienia mailowe',
     typesLabel: 'Wysyłaj maile o:',
     types: {
@@ -205,17 +204,10 @@ const pl = {
     title: 'Połączone aplikacje',
     subtitle:
       'Połącz asystenta AI (np. Claude, ChatGPT lub Cursor) ze Spendist przez MCP (Model Context Protocol). Asystent widzi Twoje dane dopiero po Twojej zgodzie, a dostęp możesz odwołać w każdej chwili.',
+    hint: 'Wklej ten adres w ustawieniach asystenta AI i zatwierdź dostęp.',
     serverUrl: 'Adres serwera MCP',
     copy: 'Kopiuj',
     copied: 'Skopiowano',
-    howTo: 'Jak połączyć asystenta',
-    steps: {
-      add: 'W ustawieniach asystenta AI dodaj własny konektor lub serwer MCP i wklej powyższy adres.',
-      approve:
-        'Zaloguj się do Spendist i zatwierdź dostęp. Domyślnie asystent może tylko czytać dane; zaznacz „Zezwól także na zmiany w moich danych”, jeśli ma też je zmieniać.',
-      manage:
-        'Połączone aplikacje sprawdzisz i odłączysz w „Zarządzaj dostępem”.',
-    },
     loading: 'Wczytywanie połączonych aplikacji',
     empty: 'Żadna aplikacja zewnętrzna nie ma obecnie dostępu.',
     scopes: 'Zakresy',
@@ -538,13 +530,11 @@ const pl = {
       title: 'Dopasuj Spendist do swojego stylu',
     },
     workspace: {
-      label: 'Obszar roboczy',
       navigationLabel: 'Sekcje ustawień',
     },
     panels: {
       profile: {
         label: 'Profil',
-        description: 'Tożsamość, preferencje, bezpieczeństwo',
         header: 'Przegląd profilu',
         note: 'Zaawansowane ustawienia profilu (powiadomienia, integracje) pojawią się tutaj wkrótce.',
         fallbackName: 'Twój profil',
@@ -571,7 +561,6 @@ const pl = {
           alt: 'Avatar użytkownika',
           upload: 'Prześlij avatar',
           uploading: 'Przesyłanie...',
-          help: 'Dodaj avatar profilu. Obsługujemy PNG, JPG, WebP i GIF do 2 MB.',
           errors: {
             tooLarge: 'Avatar może mieć maksymalnie 2 MB.',
             unsupportedType: 'Wybierz obraz PNG, JPG, WebP albo GIF.',
@@ -621,7 +610,6 @@ const pl = {
       },
       wallets: {
         label: 'Portfele',
-        description: 'Konta, waluty, domyślne ustawienia',
         header: 'Portfele i rachunki',
         addWallet: 'Dodaj portfel',
         status: {
@@ -658,7 +646,6 @@ const pl = {
       },
       categories: {
         label: 'Kategorie',
-        description: 'Dodawanie i edycja kategorii',
         header: 'Kategorie i grupy',
         discardChanges: 'Odrzucić niezapisane zmiany?',
         addCategory: 'Dodaj kategorię',
@@ -745,7 +732,6 @@ const pl = {
       },
       categoryGroups: {
         label: 'Grupy kategorii',
-        description: 'Porządkowanie kategorii',
         help: 'Grupa łączy powiązane kategorie, np. Dom: czynsz, prąd, naprawy.',
         filterLabel: 'Grupa',
         createFirst: 'Utwórz pierwszą grupę',
@@ -756,7 +742,6 @@ const pl = {
       },
       spendistCsv: {
         label: 'Eksport/import Spendist',
-        description: 'CSV, filtry, przenoszenie danych',
         header: 'Eksport/import danych Spendist',
         text: 'Ten import jest niezależny od Kontomierza.',
         export: {
@@ -850,7 +835,6 @@ const pl = {
       },
       kontomierzImport: {
         label: 'Import z Kontomierza',
-        description: 'Pliki XLSX, kategorie, tagi',
         header: 'Import danych z Kontomierza',
         text: 'Wczytaj eksport XLSX z Kontomierza. Plik jest parsowany w przeglądarce, a do bazy trafiają tylko transakcje, kategorie i tagi.',
         form: {

@@ -90,7 +90,7 @@ const en = {
   emailPreferences: {
     title: 'Email notifications',
     description:
-      'Optional emails include the notification details, such as the name, amount, date, wallet and category of a recurring payment, and a link to Spendist. Authentication and invitation emails remain necessary. All emails share a limit of 100 recipients per rolling 24 hours.',
+      'Emails include details such as the amount, wallet and category.',
     label: 'Send me email notifications',
     typesLabel: 'Email me about:',
     types: {
@@ -203,17 +203,10 @@ const en = {
     title: 'Connected applications',
     subtitle:
       'Connect an AI assistant (for example Claude, ChatGPT or Cursor) to Spendist through MCP (Model Context Protocol). The assistant sees your data only after you approve it, and you can revoke access at any time.',
+    hint: 'Paste this address into your AI assistant settings and approve access.',
     serverUrl: 'MCP server URL',
     copy: 'Copy',
     copied: 'Copied',
-    howTo: 'How to connect an assistant',
-    steps: {
-      add: 'In your AI assistant settings, add a custom connector or MCP server and paste the URL above.',
-      approve:
-        'Sign in to Spendist and approve access. By default the assistant can only read your data; tick “Also allow changes to my data” if it should also make changes.',
-      manage:
-        'Review and disconnect connected applications under “Manage access”.',
-    },
     loading: 'Loading connected applications',
     empty: 'No external applications currently have access.',
     scopes: 'Scopes',
@@ -251,7 +244,8 @@ const en = {
     install: {
       menuItem: 'Install app',
       success: 'Spendist is installed. You can open it from your apps.',
-      failed: 'The app could not be installed. You can still install it from the browser menu.',
+      failed:
+        'The app could not be installed. You can still install it from the browser menu.',
     },
     about: {
       menuItem: 'About',
@@ -537,13 +531,11 @@ const en = {
       title: 'Tailor Spendist to your flow',
     },
     workspace: {
-      label: 'Workspace',
       navigationLabel: 'Settings sections',
     },
     panels: {
       profile: {
         label: 'Profile',
-        description: 'Identity, preferences, security',
         header: 'Profile overview',
         note: 'Advanced profile preferences (notifications, integrations) will live here soon.',
         fallbackName: 'Your profile',
@@ -570,7 +562,6 @@ const en = {
           alt: 'User avatar',
           upload: 'Upload avatar',
           uploading: 'Uploading...',
-          help: 'Add a profile avatar. PNG, JPG, WebP, and GIF images up to 2 MB are supported.',
           errors: {
             tooLarge: 'Avatar image must be 2 MB or smaller.',
             unsupportedType: 'Choose a PNG, JPG, WebP, or GIF image.',
@@ -620,7 +611,6 @@ const en = {
       },
       wallets: {
         label: 'Wallets',
-        description: 'Accounts, currencies, defaults',
         header: 'Wallets & balances',
         addWallet: 'Add wallet',
         status: {
@@ -656,7 +646,6 @@ const en = {
       },
       categories: {
         label: 'Categories',
-        description: 'Add and edit categories',
         header: 'Categories & groups',
         discardChanges: 'Discard unsaved changes?',
         addCategory: 'Add category',
@@ -744,7 +733,6 @@ const en = {
       },
       categoryGroups: {
         label: 'Category groups',
-        description: 'Organize categories',
         help: 'A group connects related categories, such as Home: rent, electricity, and repairs.',
         filterLabel: 'Group',
         createFirst: 'Create the first group',
@@ -755,7 +743,6 @@ const en = {
       },
       spendistCsv: {
         label: 'Export/import Spendist',
-        description: 'CSV, filters, data transfer',
         header: 'Export/import from Spendist',
         text: 'This import is separate from Kontomierz.',
         export: {
@@ -846,7 +833,6 @@ const en = {
       },
       kontomierzImport: {
         label: 'Kontomierz import',
-        description: 'XLSX files, categories, tags',
         header: 'Import data from Kontomierz',
         text: 'Load a Kontomierz XLSX export. The file is parsed in your browser, and only transactions, categories, and tags are saved to the database.',
         form: {
@@ -1505,7 +1491,8 @@ const en = {
       moreHint: 'Loads the list and previews from jsDelivr.',
       retry: 'Try again',
       upload: 'Upload an image',
-      uploadHint: 'PNG, JPEG or WebP up to 5 MB. It is scaled down and kept in your account.',
+      uploadHint:
+        'PNG, JPEG or WebP up to 5 MB. It is scaled down and kept in your account.',
       preparing: 'Preparing the logo…',
     },
     errors: {

@@ -7,6 +7,7 @@ export const SPENDIST_MCP_URL = 'https://mcp.spendist.app/mcp';
 @Component({
   standalone: true,
   selector: 'app-connected-apps-card',
+  host: { class: 'block' },
   imports: [RouterLink, TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<section
@@ -21,7 +22,7 @@ export const SPENDIST_MCP_URL = 'https://mcp.spendist.app/mcp';
           {{ 'connectedApps.title' | transloco }}
         </h3>
         <p class="mt-1 text-sm text-base-content/70">
-          {{ 'connectedApps.subtitle' | transloco }}
+          {{ 'connectedApps.hint' | transloco }}
         </p>
       </div>
       <a routerLink="/settings/connected-apps" class="btn btn-outline shrink-0">
@@ -54,15 +55,6 @@ export const SPENDIST_MCP_URL = 'https://mcp.spendist.app/mcp';
         </button>
       </div>
     </div>
-
-    <h4 class="mt-5 text-sm font-semibold">
-      {{ 'connectedApps.howTo' | transloco }}
-    </h4>
-    <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-base-content/80">
-      <li>{{ 'connectedApps.steps.add' | transloco }}</li>
-      <li>{{ 'connectedApps.steps.approve' | transloco }}</li>
-      <li>{{ 'connectedApps.steps.manage' | transloco }}</li>
-    </ol>
   </section>`,
 })
 export class ConnectedAppsCard {

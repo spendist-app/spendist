@@ -93,6 +93,14 @@ app-navbar {
     text-wrap: pretty;
   }
 
+  /*
+   * DaisyUI 5 has no form-control. Without this a <label> field stays inline
+   * and the vertical spacing between it and its neighbours collapses.
+   */
+  .form-control {
+    display: block;
+  }
+
   :root[data-theme='spendistLight'],
   :root:not([data-theme]) {
     color-scheme: light;

@@ -107,7 +107,6 @@ function buildPasswordValidators(): ValidatorFn[] {
 interface SettingsPanel {
   readonly id: SettingsPanelId;
   readonly labelKey: string;
-  readonly descriptionKey: string;
 }
 
 interface CategoryViewModel extends CategoryEntity {
@@ -169,32 +168,26 @@ export class SettingsPageComponent {
     {
       id: 'profile',
       labelKey: 'settings.panels.profile.label',
-      descriptionKey: 'settings.panels.profile.description',
     },
     {
       id: 'wallets',
       labelKey: 'settings.panels.wallets.label',
-      descriptionKey: 'settings.panels.wallets.description',
     },
     {
       id: 'categories',
       labelKey: 'settings.panels.categories.label',
-      descriptionKey: 'settings.panels.categories.description',
     },
     {
       id: 'categoryGroups',
       labelKey: 'settings.panels.categoryGroups.label',
-      descriptionKey: 'settings.panels.categoryGroups.description',
     },
     {
       id: 'spendistCsv',
       labelKey: 'settings.panels.spendistCsv.label',
-      descriptionKey: 'settings.panels.spendistCsv.description',
     },
     {
       id: 'kontomierzImport',
       labelKey: 'settings.panels.kontomierzImport.label',
-      descriptionKey: 'settings.panels.kontomierzImport.description',
     },
   ];
 

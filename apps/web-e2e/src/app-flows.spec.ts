@@ -987,6 +987,14 @@ test('keeps settings navigation usable without mobile overflow', async ({
     page.getByRole('navigation', { name: 'Settings sections' })
   ).toBeVisible();
 
+  // A long name without spaces must be truncated, not widen the page.
+  await page
+    .locator('p.truncate')
+    .first()
+    .evaluate((name) => {
+      name.textContent = 'x'.repeat(120);
+    });
+
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth
   );
@@ -1680,7 +1688,19 @@ test('creates and selects a place without leaving the transaction draft', async 
   ).toBeFocused();
   await placeForm.locator('input[formcontrolname="name"]').fill(placeName);
   await placeForm.locator('input[formcontrolname="city"]').fill('Kraków');
-  await placeForm.getByRole('button', { name: 'Save place' }).click();
+
+  const savePlace = placeForm.getByRole('button', { name: 'Save place' });
+
+  const noteBottom = await placeForm
+    .locator('textarea[formcontrolname="note"]')
+    .evaluate((note) => note.getBoundingClientRect().bottom);
+
+  const saveTop = await savePlace.evaluate(
+    (button) => button.getBoundingClientRect().top
+  );
+
+  expect(saveTop - noteBottom).toBeGreaterThanOrEqual(8);
+  await savePlace.click();
 
   await expect(placeForm).toHaveCount(0);
   await expect(

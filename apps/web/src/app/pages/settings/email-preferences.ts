@@ -20,6 +20,7 @@ import { SUPABASE_CLIENT } from '../../core/supabase';
 @Component({
   standalone: true,
   selector: 'app-email-preferences',
+  host: { class: 'block' },
   imports: [TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<section

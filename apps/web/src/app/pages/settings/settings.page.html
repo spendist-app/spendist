@@ -6,24 +6,6 @@
   </header>
 
   <nav
-    class="mb-6 flex flex-wrap gap-4 text-sm"
-    [attr.aria-label]="'legal.navigation' | transloco"
-  >
-    <a
-      class="link"
-      routerLink="/regulamin"
-      [queryParams]="{ lang: legalLanguage() }"
-      >{{ 'legal.terms' | transloco }}</a
-    >
-    <a
-      class="link"
-      routerLink="/polityka-prywatnosci"
-      [queryParams]="{ lang: legalLanguage() }"
-      >{{ 'legal.privacy' | transloco }}</a
-    >
-  </nav>
-
-  <nav
     class="mb-6 flex max-w-full min-w-0 snap-x gap-2 overflow-x-auto pb-2 lg:hidden"
     [attr.aria-label]="'settings.workspace.navigationLabel' | transloco"
   >
@@ -47,12 +29,7 @@
     <aside
       class="hidden rounded-2xl border border-base-300 bg-base-100/80 shadow-sm backdrop-blur-sm lg:block"
     >
-      <div class="flex flex-col gap-4 p-4 sm:p-6">
-        <h2
-          class="text-sm font-semibold uppercase tracking-wide text-base-content/60"
-        >
-          {{ 'settings.workspace.label' | transloco }}
-        </h2>
+      <div class="p-4">
         <nav
           class="flex flex-col gap-2"
           [attr.aria-label]="'settings.workspace.navigationLabel' | transloco"
@@ -67,14 +44,7 @@
             [attr.aria-current]="panel.id === activePanel() ? 'page' : null"
             (click)="selectPanel(panel.id)"
           >
-            <span class="text-left">
-              <span class="block text-sm font-semibold">
-                {{ panel.labelKey | transloco }}
-              </span>
-              <span class="block text-xs text-base-content/60">
-                {{ panel.descriptionKey | transloco }}
-              </span>
-            </span>
+            {{ panel.labelKey | transloco }}
           </button>
           }
         </nav>
@@ -114,7 +84,7 @@
           class="min-w-0 rounded-2xl border border-base-300 bg-base-100/80 p-4 shadow-sm sm:p-6"
           aria-labelledby="settings-profile-details-heading"
         >
-          <div class="grid gap-6 xl:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
+          <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
             <div class="space-y-4">
               <h3
                 id="settings-profile-details-heading"
@@ -173,9 +143,6 @@
                 {{ 'settings.panels.profile.avatar.upload' | transloco }}
                 }
               </label>
-              <p class="text-xs text-base-content/60">
-                {{ 'settings.panels.profile.avatar.help' | transloco }}
-              </p>
             </div>
 
             <form
@@ -1937,4 +1904,22 @@
       }
     </div>
   </div>
+
+  <nav
+    class="mt-10 flex flex-wrap gap-4 text-sm text-base-content/60"
+    [attr.aria-label]="'legal.navigation' | transloco"
+  >
+    <a
+      class="link"
+      routerLink="/regulamin"
+      [queryParams]="{ lang: legalLanguage() }"
+      >{{ 'legal.terms' | transloco }}</a
+    >
+    <a
+      class="link"
+      routerLink="/polityka-prywatnosci"
+      [queryParams]="{ lang: legalLanguage() }"
+      >{{ 'legal.privacy' | transloco }}</a
+    >
+  </nav>
 </section>
