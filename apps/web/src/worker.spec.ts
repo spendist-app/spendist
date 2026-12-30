@@ -100,7 +100,14 @@ describe('administrator navigation at the production Worker', () => {
     expect(response.headers.get('Cache-Control')).toContain('no-store');
   });
 
-  it.each(['/admin', '/admin/'])(
+  it.each([
+    '/admin',
+    '/admin/',
+    '/transactions?q=rent&period=all',
+    '/settings/connected-apps',
+    '/modules/recurring-payments',
+    '/modules/recurring-payments/6b1d3c0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e',
+  ])(
     'serves the client shell for direct navigation to %s',
     async (path) => {
       const fetchAsset = vi.fn(

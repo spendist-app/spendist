@@ -1,3 +1,5 @@
+import { isPrivatePath } from './src/app/private-paths';
+
 type AssetFetcher = {
   fetch: (request: Request) => Promise<Response>;
 };
@@ -324,7 +326,7 @@ export default {
     }
 
     if (
-      /^\/admin(?:\/|$)/.test(url.pathname) &&
+      isPrivatePath(url.pathname) &&
       (request.method === 'GET' || request.method === 'HEAD')
     ) {
       const response = await env.ASSETS.fetch(

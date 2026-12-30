@@ -4,9 +4,15 @@ import {
   blogArticles,
   blogCategories,
 } from './pages/blog/blog-content';
+import { PRIVATE_PATHS } from './private-paths';
 
 export const serverRoutes: ServerRoute[] = [
-  { path: 'admin', renderMode: RenderMode.Client },
+  ...PRIVATE_PATHS.map(
+    (path): ServerRoute => ({
+      path: `${path}/**`,
+      renderMode: RenderMode.Client,
+    })
+  ),
   ...blogServerRoutes('pl'),
   ...blogServerRoutes('en'),
   { path: 'polityka-prywatnosci', renderMode: RenderMode.Prerender },

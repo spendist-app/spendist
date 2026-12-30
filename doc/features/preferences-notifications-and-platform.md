@@ -38,4 +38,6 @@ Each notification can also be sent by email. The Settings profile panel has a gl
 
 The application is mobile-first Angular with SSR/hydration, zoneless change detection, and a production service worker. A Cloudflare Worker serves it, adds security headers, and exposes public runtime configuration through `/env.js`.
 
+Pages that need a signed-in user are rendered only in the browser. `apps/web/src/app/private-paths.ts` lists their first path segments; `app.routes.server.ts` skips them when prerendering and the Worker answers with the empty client shell, `no-store` and `noindex`. A direct visit, reload or shared link therefore keeps its path and query, for example transaction filters. Signed-out visitors are redirected by the route guards. Add the segment there when a new private section is created.
+
 Static assets, including `robots.txt` and `sitemap.xml`, are in `apps/web/public/`. Indexable public content includes the landing page, localized blog routes, and the Polish privacy-policy and terms pages generated from `docs/legal/`.

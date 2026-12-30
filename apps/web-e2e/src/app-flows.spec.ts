@@ -1086,6 +1086,27 @@ test('adds transaction and keeps it after reload', async ({
   await expect(page.getByText(description)).toBeVisible();
 });
 
+test('opens a private page directly with its query', async ({ page }) => {
+  await ensureAuthenticated(page);
+
+  await page.goto('/transactions?q=direct-visit');
+
+  const search = page.locator('input[type="search"]').first();
+
+  await expect(search).toHaveValue('direct-visit', { timeout: 15000 });
+  await expect(page).toHaveURL(/\/transactions\?.*q=direct-visit/);
+
+  await page.reload();
+  await expect(search).toHaveValue('direct-visit', { timeout: 15000 });
+  await expect(page).toHaveURL(/\/transactions\?.*q=direct-visit/);
+
+  await page.goto('/modules/recurring-payments');
+  await expect(
+    page.getByRole('heading', { name: 'Active recurring payments' })
+  ).toBeVisible({ timeout: 15000 });
+  await expect(page).toHaveURL(/\/modules\/recurring-payments$/);
+});
+
 test('opens the transaction form as a native modal dialog', async ({
   page,
 }, testInfo) => {
