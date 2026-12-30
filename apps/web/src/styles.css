@@ -68,6 +68,25 @@ app-navbar {
 }
 
 /*
+ * DaisyUI grows dropdowns from 95% to 100% while they open. In a menu that
+ * moves the items just as the user goes to click one, so only fade.
+ *
+ * A closing menu also has to stay in the top layer (overlay) until it has
+ * faded: outside it the navbar becomes its containing block and it jumps.
+ * Browsers without overlay transitions hide the menu at once.
+ */
+.dropdown[popover] {
+  scale: none;
+  transition-property: opacity;
+}
+
+@supports (overlay: auto) {
+  .dropdown[popover] {
+    transition-property: opacity, display, overlay;
+  }
+}
+
+/*
  * Scrolling to the end of a dropdown list must not carry on scrolling the
  * page behind it (scroll chaining). Open modals need no rule: DaisyUI locks
  * root scrolling while a .modal is open.

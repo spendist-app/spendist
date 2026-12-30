@@ -575,6 +575,61 @@ test('operates the account menu popover with keyboard and pointer', async ({
   ).toBeLessThanOrEqual(16);
 });
 
+// Menus only fade. One that also grows or jumps moves its items away from the
+// pointer while the user (or Playwright) is about to click them.
+test('keeps account menu items in place while the menu opens and closes', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await ensureAuthenticated(page);
+
+  const trigger = page.getByRole('button', { name: 'Settings' });
+
+  // The menu is closed, so not in the accessibility tree yet.
+  const menu = page.getByRole('menu', {
+    name: 'Settings',
+    includeHidden: true,
+  });
+
+  const itemHandle = await menu
+    .getByRole('menuitem', { name: 'Settings', includeHidden: true })
+    .elementHandle();
+
+  // Clicks the trigger and returns every place the item is displayed at
+  // during the 200 ms animation.
+  const togglePositions = () =>
+    trigger.evaluate(async (button, target) => {
+      const seen = new Set<string>();
+      button.click();
+
+      const end = performance.now() + 400;
+
+      while (performance.now() < end) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+
+        const box = target?.getBoundingClientRect();
+
+        // No box: the menu has finished closing.
+        if (box?.width) {
+          seen.add([box.x, box.y, box.width, box.height].join(' '));
+        }
+      }
+
+      return Array.from(seen);
+    }, itemHandle);
+
+  const opening = await togglePositions();
+
+  await expect(menu).toBeVisible();
+  expect(opening).toHaveLength(1);
+
+  const closing = await togglePositions();
+
+  await expect(menu).toBeHidden();
+  // Browsers that cannot animate the exit hide the menu at once.
+  expect([[], opening]).toContainEqual(closing);
+});
+
 test('offers app installation only when the browser allows it', async ({
   page,
 }) => {
