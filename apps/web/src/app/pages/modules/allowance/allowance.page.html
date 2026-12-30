@@ -188,7 +188,7 @@
               </p>
             </div>
             <strong class="shrink-0"
-              >{{ expense.amount | number: '1.2-2' }} {{ expense.currency
+              >{{ expense.amount | localizedNumber }} {{ expense.currency
               }}</strong
             >
           </div>
@@ -345,7 +345,7 @@
                   </p>
                 </div>
                 @if (schedule.amountMode === 'fixed') {
-                  <strong>{{ schedule.amount | number: '1.2-2' }} {{ schedule.currency }}</strong>
+                  <strong>{{ schedule.amount | localizedNumber }} {{ schedule.currency }}</strong>
                 } @else {
                   <strong>{{ 'modules.allowance.schedule.variable' | transloco }}</strong>
                 }

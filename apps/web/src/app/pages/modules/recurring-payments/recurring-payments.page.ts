@@ -1,6 +1,6 @@
-import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { TranslocoPipe } from '@ngneat/transloco';
+import { LocalizedNumberPipe } from '../../../shared/localized-format/localized-format.pipes';
 import { RecurringPaymentFormComponent } from './recurring-payment-form.component';
 import { RecurringPaymentListComponent } from './recurring-payment-list.component';
 import { RecurringPaymentsStore } from './recurring-payments.store';
@@ -8,7 +8,7 @@ import { RecurringPaymentsStore } from './recurring-payments.store';
 @Component({
   standalone: true,
   selector: 'app-recurring-payments-page',
-  imports: [CommonModule, TranslocoPipe, RecurringPaymentFormComponent, RecurringPaymentListComponent],
+  imports: [LocalizedNumberPipe, TranslocoPipe, RecurringPaymentFormComponent, RecurringPaymentListComponent],
   providers: [RecurringPaymentsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recurring-payments.page.html',

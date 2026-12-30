@@ -10,6 +10,8 @@ import { heroBell, heroCheck } from '@ng-icons/heroicons/outline';
 import { TranslocoPipe } from '@ngneat/transloco';
 import type { NotificationRow } from '@spendist/data-access/supabase-types';
 import { NotificationsStore } from './notifications.store';
+import { LanguageService } from '../language.service';
+import { localeOf } from '../../shared/localized-format/localized-format.pipes';
 import { PopoverMenuDirective } from '../../shared/popover-menu/popover-menu.directive';
 
 const notificationPayload = z
@@ -36,6 +38,7 @@ const notificationPayload = z
 })
 export class NotificationsMenuComponent {
   readonly store = inject(NotificationsStore);
+  private readonly language = inject(LanguageService);
   readonly bellIcon = heroBell;
   readonly markReadIcon = heroCheck;
   readonly unreadLabel = computed(() => {
@@ -101,7 +104,7 @@ export class NotificationsMenuComponent {
   }
 
   formatCreatedAt(notification: NotificationRow): string {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(localeOf(this.language.currentLanguage()), {
       dateStyle: 'medium',
       timeStyle: 'short',
     }).format(new Date(notification.created_at));

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { NotificationRow } from '@spendist/data-access/supabase-types';
+import { LanguageService } from '../language.service';
 import { NotificationsMenuComponent } from './notifications-menu.component';
 import { NotificationsStore } from './notifications.store';
 
@@ -30,6 +31,7 @@ describe('NotificationsMenuComponent', () => {
       providers: [
         NotificationsStoreStub,
         { provide: NotificationsStore, useExisting: NotificationsStoreStub },
+        { provide: LanguageService, useValue: { currentLanguage: () => 'pl' } },
       ],
     });
 
@@ -40,6 +42,16 @@ describe('NotificationsMenuComponent', () => {
       store: TestBed.inject(NotificationsStoreStub),
     };
   }
+
+  it('shows the creation time in the app language', () => {
+    const { component } = setup();
+
+    expect(
+      component.formatCreatedAt(
+        notification('recurring_transaction_created', {})
+      )
+    ).toMatch(/^5 paź 2026, \d{2}:\d{2}$/);
+  });
 
   it('reads recurring transaction details from a type-specific payload', () => {
     const { component } = setup();

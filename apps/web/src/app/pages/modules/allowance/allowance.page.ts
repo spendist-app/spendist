@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { LocalizedNumberPipe } from '../../../shared/localized-format/localized-format.pipes';
 import {
   NonNullableFormBuilder,
   ReactiveFormsModule,
@@ -26,7 +26,7 @@ import {
 @Component({
   standalone: true,
   selector: 'app-allowance-page',
-  imports: [ReactiveFormsModule, TranslocoPipe, DecimalPipe],
+  imports: [ReactiveFormsModule, TranslocoPipe, LocalizedNumberPipe],
   providers: [TransactionsStore, AllowanceService],
   templateUrl: './allowance.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

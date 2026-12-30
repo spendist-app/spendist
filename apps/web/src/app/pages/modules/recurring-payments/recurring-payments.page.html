@@ -5,7 +5,7 @@
             {{ 'modules.recurringPayments.stats.monthly.label' | transloco }}
           </p>
           <p class="mt-2 text-3xl font-semibold text-primary">
-            {{ store.stats().monthlyExpense | number: '1.2-2' }}
+            {{ store.stats().monthlyExpense | localizedNumber }}
             <span class="text-base text-base-content/70">{{ store.defaultCurrency() }}</span>
           </p>
           <p class="mt-1 text-sm text-base-content/60">
@@ -17,7 +17,7 @@
             {{ 'modules.recurringPayments.stats.yearly.label' | transloco }}
           </p>
           <p class="mt-2 text-3xl font-semibold text-primary">
-            {{ store.stats().yearlyExpense | number: '1.2-2' }}
+            {{ store.stats().yearlyExpense | localizedNumber }}
             <span class="text-base text-base-content/70">{{ store.defaultCurrency() }}</span>
           </p>
           <p class="mt-1 text-sm text-base-content/60">
@@ -30,13 +30,13 @@
             {{ 'modules.recurringPayments.stats.planned.label' | transloco }}
           </p>
           <p class="mt-2 text-3xl font-semibold text-primary">
-            {{ monthlyPlan.totalExpense | number: '1.2-2' }}
+            {{ monthlyPlan.totalExpense | localizedNumber }}
             <span class="text-base text-base-content/70">{{ store.defaultCurrency() }}</span>
           </p>
           <p class="mt-1 text-sm text-base-content/60">
             {{ 'modules.recurringPayments.stats.planned.caption' | transloco: {
-              generated: (monthlyPlan.generatedExpense | number: '1.2-2'),
-              scheduled: (monthlyPlan.scheduledExpense | number: '1.2-2'),
+              generated: (monthlyPlan.generatedExpense | localizedNumber),
+              scheduled: (monthlyPlan.scheduledExpense | localizedNumber),
               currency: store.defaultCurrency(),
               count: monthlyPlan.scheduledCount
             } }}
