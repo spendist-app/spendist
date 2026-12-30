@@ -1493,12 +1493,15 @@ const en = {
       upload: 'Upload an image',
       uploadHint:
         'PNG, JPEG or WebP up to 5 MB. It is scaled down and kept in your account.',
+      svg: 'Paste SVG code',
+      svgUse: 'Use this SVG',
       preparing: 'Preparing the logo…',
     },
     errors: {
       catalog: 'Could not load the logo list.',
       download: 'Could not download this logo.',
       decode: 'Could not read this image.',
+      svg: 'This is not valid SVG code. Paste everything from <svg> to </svg>.',
       tooLarge: 'The image is larger than 5 MB.',
       unsupportedType: 'Choose a PNG, JPEG or WebP image.',
       upload: 'Could not save the logo.',

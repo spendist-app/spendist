@@ -44,6 +44,7 @@ async function render(initialQuery: string) {
 
   const logos = {
     prepareFile: vi.fn(async () => pending),
+    prepareSvg: vi.fn(async () => pending),
     imageUrl: vi.fn(() => null),
   };
 
@@ -170,6 +171,45 @@ describe('LogoPickerComponent', () => {
     select(new File(['png'], 'logo.png', { type: 'image/png' }));
     await fixture.whenStable();
 
+    expect(picked).toEqual([{ value: null, pending }]);
+  });
+
+  it('uses pasted SVG code and keeps it when it is rejected', async () => {
+    const { fixture, element, logos, picked } = await render('');
+
+    const code = requiredValue(
+      element.querySelector<HTMLTextAreaElement>('[data-testid="logo-svg"]')
+    );
+
+    const use = requiredValue(
+      element.querySelector<HTMLButtonElement>('[data-testid="logo-svg-use"]')
+    );
+
+    expect(use.disabled).toBe(true);
+
+    code.value = '<svg';
+    code.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    logos.prepareSvg.mockRejectedValueOnce(new Error('logos.errors.svg'));
+    use.click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role="status"]')?.textContent).toContain(
+      'This is not valid SVG code.'
+    );
+    expect(code.value).toBe('<svg');
+    expect(picked).toEqual([]);
+
+    code.value = '<svg viewBox="0 0 1 1"/>';
+    code.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    use.click();
+    await fixture.whenStable();
+
+    expect(logos.prepareSvg).toHaveBeenLastCalledWith(
+      '<svg viewBox="0 0 1 1"/>'
+    );
     expect(picked).toEqual([{ value: null, pending }]);
   });
 

@@ -151,6 +151,33 @@
           {{ 'logos.picker.uploadHint' | transloco }}
         </p>
       </section>
+
+      <section aria-labelledby="logo-picker-svg" class="space-y-2">
+        <h2 id="logo-picker-svg" class="text-sm font-semibold">
+          {{ 'logos.picker.svg' | transloco }}
+        </h2>
+        <textarea
+          class="textarea block max-h-48 min-h-24 w-full resize-y font-mono text-xs"
+          data-testid="logo-svg"
+          aria-labelledby="logo-picker-svg"
+          autocapitalize="off"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder='&lt;svg viewBox="0 0 24 24"&gt;…&lt;/svg&gt;'
+          [disabled]="busy()"
+          [value]="svgCode()"
+          (input)="onSvgInput($event)"
+        ></textarea>
+        <button
+          type="button"
+          class="btn btn-sm btn-outline"
+          data-testid="logo-svg-use"
+          [disabled]="busy() || !hasSvgCode()"
+          (click)="useSvgCode()"
+        >
+          {{ 'logos.picker.svgUse' | transloco }}
+        </button>
+      </section>
     </div>
 
     <div role="status" class="min-h-5 text-sm">

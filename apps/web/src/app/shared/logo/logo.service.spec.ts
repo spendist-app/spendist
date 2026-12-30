@@ -23,12 +23,13 @@ function setup(normalised = new Blob(['x'], { type: 'image/webp' })) {
 
   const from = vi.fn(() => ({ upload, remove, getPublicUrl }));
   const normalise = vi.fn(async () => normalised);
+  const rasterise = vi.fn(async () => normalised);
 
   TestBed.configureTestingModule({
     providers: [
       { provide: AuthService, useClass: AuthServiceStub },
       { provide: SUPABASE_CLIENT, useValue: { storage: { from } } },
-      { provide: LogoImageCodec, useValue: { normalise } },
+      { provide: LogoImageCodec, useValue: { normalise, rasterise } },
     ],
   });
 
@@ -38,6 +39,7 @@ function setup(normalised = new Blob(['x'], { type: 'image/webp' })) {
     upload,
     remove,
     normalise,
+    rasterise,
   };
 }
 
@@ -84,6 +86,25 @@ describe('LogoService', () => {
     expect(normalise).toHaveBeenCalledWith(source);
     expect(pending.blob.type).toBe('image/webp');
     expect(pending.previewUrl).toBe('blob:preview');
+  });
+
+  it('turns SVG code into an image and rejects anything else', async () => {
+    const { service, rasterise } = setup();
+
+    await expect(service.prepareSvg('<p>logo</p>')).rejects.toThrow(
+      'logos.errors.svg'
+    );
+    await expect(
+      service.prepareSvg(' '.repeat(5 * 1024 * 1024 + 1))
+    ).rejects.toThrow('logos.errors.tooLarge');
+    expect(rasterise).not.toHaveBeenCalled();
+
+    const pending = await service.prepareSvg('<svg viewBox="0 0 24 24"/>');
+
+    expect(rasterise).toHaveBeenCalledWith(
+      expect.objectContaining({ size: { width: 192, height: 192 } })
+    );
+    expect(pending.blob.type).toBe('image/webp');
   });
 
   it('uploads a pending image, stores its name and removes the replaced file', async () => {

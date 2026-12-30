@@ -19,7 +19,12 @@ import {
   type SimpleIconCandidate,
 } from './logo-catalog.service';
 import { LogoService } from './logo.service';
-import { type LogoDraft, LOGO_SOURCE_TYPES, searchCatalog } from './logo';
+import {
+  type LogoDraft,
+  LOGO_SOURCE_TYPES,
+  type PendingLogoFile,
+  searchCatalog,
+} from './logo';
 
 const SIMPLE_ICON_RESULTS = 24;
 
@@ -29,7 +34,8 @@ type CatalogState = 'idle' | 'loading' | 'ready' | 'failed';
 
 /**
  * Modal for choosing a logo: bundled Simple Icons, Dashboard Icons fetched
- * from jsDelivr only after the user asks for them, or an uploaded image.
+ * from jsDelivr only after the user asks for them, an uploaded image, or SVG
+ * code typed or pasted by the user.
  *
  * It is rendered inside other forms, so it contains no form of its own and
  * every button is a plain button.
@@ -61,6 +67,7 @@ export class LogoPickerComponent {
     []
   );
   protected readonly dashboardIconsState = signal<CatalogState>('idle');
+  protected readonly svgCode = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -73,6 +80,7 @@ export class LogoPickerComponent {
   );
 
   protected readonly hasQuery = computed(() => this.query().trim() !== '');
+  protected readonly hasSvgCode = computed(() => this.svgCode().trim() !== '');
 
   constructor() {
     afterNextRender(() => {
@@ -120,7 +128,11 @@ export class LogoPickerComponent {
   protected async pickDashboardIcon(
     candidate: DashboardIconCandidate
   ): Promise<void> {
-    await this.prepare(() => this.catalog.downloadDashboardIcon(candidate));
+    await this.prepare(async () =>
+      this.logos.prepareFile(
+        await this.catalog.downloadDashboardIcon(candidate)
+      )
+    );
   }
 
   protected async onFileSelected(event: Event): Promise<void> {
@@ -130,8 +142,18 @@ export class LogoPickerComponent {
     event.target.value = '';
 
     if (file) {
-      await this.prepare(async () => file);
+      await this.prepare(() => this.logos.prepareFile(file));
     }
+  }
+
+  protected onSvgInput(event: Event): void {
+    if (event.target instanceof HTMLTextAreaElement) {
+      this.svgCode.set(event.target.value);
+    }
+  }
+
+  protected async useSvgCode(): Promise<void> {
+    await this.prepare(() => this.logos.prepareSvg(this.svgCode()));
   }
 
   protected cancel(): void {
@@ -153,15 +175,14 @@ export class LogoPickerComponent {
     }
   }
 
-  private async prepare(source: () => Promise<Blob>): Promise<void> {
+  private async prepare(source: () => Promise<PendingLogoFile>): Promise<void> {
     if (this.busy()) return;
 
     this.busy.set(true);
     this.error.set(null);
 
     try {
-      const pending = await this.logos.prepareFile(await source());
-      this.finish({ value: null, pending });
+      this.finish({ value: null, pending: await source() });
     } catch (error) {
       const key =
         error instanceof Error && error.message.startsWith('logos.')

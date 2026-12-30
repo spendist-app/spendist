@@ -3,6 +3,7 @@ import { AuthService } from '../../core/auth.service';
 import { logError } from '../../core/logger';
 import { SUPABASE_CLIENT } from '../../core/supabase';
 import { LogoImageCodec } from './logo-image-codec';
+import { readSvg } from './logo-svg';
 import {
   LOGO_BUCKET,
   LOGO_SOURCE_MAX_BYTES,
@@ -57,8 +58,33 @@ export class LogoService {
       throw new Error('logos.errors.tooLarge');
     }
 
-    const blob = await this.codec.normalise(source);
+    return this.pendingFile(await this.codec.normalise(source));
+  }
 
+  /**
+   * Checks SVG code the user typed or pasted and draws it into an image. Only
+   * that image is stored, never the code. The caller owns the preview URL and
+   * revokes it with `releasePending`.
+   */
+  async prepareSvg(code: string): Promise<PendingLogoFile> {
+    if (new Blob([code]).size > LOGO_SOURCE_MAX_BYTES) {
+      throw new Error('logos.errors.tooLarge');
+    }
+
+    const svg = readSvg(code);
+
+    if (!svg) {
+      throw new Error('logos.errors.svg');
+    }
+
+    return this.pendingFile(await this.codec.rasterise(svg));
+  }
+
+  releasePending(pending: PendingLogoFile | null): void {
+    if (pending) URL.revokeObjectURL(pending.previewUrl);
+  }
+
+  private pendingFile(blob: Blob): PendingLogoFile {
     if (
       !LOGO_STORED_EXTENSIONS.has(blob.type) ||
       blob.size > LOGO_STORED_MAX_BYTES
@@ -67,10 +93,6 @@ export class LogoService {
     }
 
     return { blob, previewUrl: URL.createObjectURL(blob) };
-  }
-
-  releasePending(pending: PendingLogoFile | null): void {
-    if (pending) URL.revokeObjectURL(pending.previewUrl);
   }
 
   /**

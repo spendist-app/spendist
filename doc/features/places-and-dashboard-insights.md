@@ -8,11 +8,12 @@ Places are reusable spending locations or merchants. A place can have a name, st
 
 A place can have a brand logo, shown next to its name in the Places module, the merge dialog, the transaction list, the single-transaction place picker and the dashboard place widget. Native `<select>` lists (place filter, bulk entry, import review) show names only. The same logo picker serves recurring payments; see `doc/features/recurring-payments.md`.
 
-The picker, `apps/web/src/app/shared/logo/`, offers three sources:
+The picker, `apps/web/src/app/shared/logo/`, offers four sources:
 
 - **Simple Icons** (CC0): the pinned `simple-icons` package is copied to `/logos/simple-icons/` at build time, so these icons load from Spendist itself. The picker searches its title, slug and aliases as the user types, starting with the record's name. The icon is drawn in white or black, whichever contrasts more, on a tile in the brand colour.
 - **Dashboard Icons** (`homarr-labs/dashboard-icons`, about 4,800 coloured logos, including brands that Simple Icons does not carry such as Microsoft, Amazon, Disney+ or Biedronka): loaded from jsDelivr only after the user chooses **Search more logos**. jsDelivr then receives the user's IP address and the previews requested. A picked image is downloaded and stored like an upload, so later upstream changes never alter a saved logo. jsDelivr refuses commit-pinned URLs for this repository (it exceeds the 50 MB package limit), so the picker reads the `main` branch.
-- **Upload:** a PNG, JPEG or WebP image up to 5 MB. The browser scales it to at most 192 px and encodes WebP, or PNG where the browser cannot encode WebP; re-encoding also drops embedded metadata. SVG uploads are not accepted.
+- **Upload:** a PNG, JPEG or WebP image up to 5 MB. The browser scales it to at most 192 px and encodes WebP, or PNG where the browser cannot encode WebP; re-encoding also drops embedded metadata. SVG files are not accepted here.
+- **SVG code:** typed or pasted `<svg>` markup, up to 5 MB, with a `viewBox` or a pixel width and height. Markup copied from a web page without namespace declarations also works. The browser parses it in an inert document, draws it through an `<img>` (no scripts, no external resources) with its longest edge at 192 px, and stores only the resulting WebP or PNG image, never the code.
 
 Stored values (`places.logo`, `recurring_transactions.logo`) take one of two shapes, enforced by CHECK constraints:
 
@@ -21,7 +22,7 @@ Stored values (`places.logo`, `recurring_transactions.logo`) take one of two sha
 
 A picked image is uploaded only when the form is saved; a failed save removes it again, and replacing, removing or deleting a logo removes its file. Merging places keeps the target's logo or adopts the first merged place's logo when the target has none; the files of the other merged places are removed. Account deletion empties the user's `logos` folder. Files left by deletions made through MCP stay until the account is deleted. Spendist CSV export does not carry logos.
 
-**Planned:** Google image results through SerpAPI as a fourth source. SerpAPI sends no CORS headers, so it needs a Supabase Edge Function as a proxy; the user's own SerpAPI key would stay in browser storage and be sent with each search. Results would be stored as file logos.
+**Planned:** Google image results through SerpAPI as a fifth source. SerpAPI sends no CORS headers, so it needs a Supabase Edge Function as a proxy; the user's own SerpAPI key would stay in browser storage and be sent with each search. Results would be stored as file logos.
 
 ### Duplicate names
 
