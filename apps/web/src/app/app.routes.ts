@@ -129,6 +129,14 @@ export const appRoutes: Route[] = [
       ),
   },
   {
+    path: 'modules/recurring-payments/:recurringId',
+    canActivate: [requireAuthGuard],
+    loadComponent: () =>
+      import('./pages/modules/recurring-payments/recurring-payment.page').then(
+        (m) => m.RecurringPaymentPageComponent
+      ),
+  },
+  {
     path: 'modules/mortgages',
     canActivate: [requirePreviewFeatureGuard],
     loadComponent: () =>

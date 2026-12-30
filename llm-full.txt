@@ -44,6 +44,7 @@ Read `doc/features/` for feature-level details and deliberate limits.
 | `/auth/confirm` | One-time email-confirmation callback and automatic first sign-in. | Not indexed |
 | `/dashboard`, `/home`, `/transactions`, `/settings` | Authenticated product pages. | Not indexed |
 | `/modules/recurring-payments`, `/modules/places` | Authenticated modules. | Not indexed |
+| `/modules/recurring-payments/:recurringId` | Authenticated page of one recurring payment: details, actions and the transactions it created, with edit and delete. Client-rendered. | Not indexed |
 | `/modules/allowance`, `/modules/mortgages` | Preview modules: administrators only (`requirePreviewFeatureGuard`); an administrator can hide them per browser in `/admin`. Front-end flag only. | Not indexed |
 | `/allowance/invite` | Utility handoff for a single-use Allowance email link. | Not indexed |
 | `/oauth/consent` | Authenticated Supabase OAuth client consent screen used by MCP and other approved OAuth clients. Prerendered as a shell; the login redirect runs in the browser so `authorization_id` survives in `returnUrl`. | Not indexed |

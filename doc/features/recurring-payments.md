@@ -14,6 +14,12 @@ Users can create, edit, delete, and filter recurring records by active, stopped,
 
 Variable-amount occurrences ask for an actual amount only while their recurring record is active. Stopping a record hides its outstanding amount prompts, including a prompt reopened after its posted transaction is deleted. Resuming the record makes still-unposted occurrences available again.
 
+## Payment page
+
+Choosing a payment on the list opens its own page, `/modules/recurring-payments/<id>`. It shows the same details and actions as the list card (edit, stop or resume, delete) and, below them, every completed transaction the payment has created, newest first, with their number. Each transaction can be edited in the ordinary transaction form or deleted; both change only that transaction, not the payment or its schedule. Editing the payment does not change transactions it has already created. Deleting it returns to the list and keeps its transactions, which are no longer linked to it. Imported transactions are not linked to a payment, so they do not appear here. Pending amounts of variable payments are entered on the list.
+
+An id that does not belong to the signed-in user shows a "does not exist" message. Like other private pages, it is rendered only in the browser (see [Preferences, notifications and platform](preferences-notifications-and-platform.md)).
+
 ## Automatic transaction creation
 
 Supabase-native scheduled work evaluates due occurrences and creates ordinary Spendist transaction records. Those records are marked automatic and appear in transactions and the dashboard's recurring widget. Related activity can appear as notifications; with email notifications enabled, the email lists the payment name, amount, date, wallet, category and frequency (see [Email and administration](email-and-administration.md)).

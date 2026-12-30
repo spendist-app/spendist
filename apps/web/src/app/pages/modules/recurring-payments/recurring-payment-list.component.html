@@ -72,7 +72,7 @@
                     <div>
                     <p class="font-medium">{{ occurrence.recurringName }}</p>
                     <p class="text-sm text-base-content/70">
-                      {{ occurrence.scheduledFor | date: 'longDate' }}
+                      {{ occurrence.scheduledFor | localizedDate }}
                     </p>
                     </div>
                   </div>
@@ -105,153 +105,15 @@
         }
         <ul class="grid gap-3">
           @for (transaction of transactions(); track transaction.id) {
-            <li
-              class="rounded-2xl border border-base-200 bg-base-100 p-4 shadow-sm transition hover:border-primary/40"
-              [class.border-primary]="isEditing(transaction)"
-              [class.bg-primary/5]="isEditing(transaction)"
-            >
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="space-y-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <app-logo [logo]="transaction.logo" size="md" />
-                    <h3 class="text-lg font-semibold">{{ transaction.name }}</h3>
-                    <span class="badge badge-outline text-xs uppercase">
-                      {{ linkDirectionLabel(transaction.direction) | transloco }}
-                    </span>
-                    <span class="badge badge-secondary badge-outline text-xs uppercase">
-                      {{ amountModeLabel(transaction) | transloco }}
-                    </span>
-                    @if (transaction.sourceModule === 'allowance') {
-                      <span class="badge badge-accent badge-outline text-xs uppercase">
-                        {{ 'modules.allowance.badge' | transloco }}
-                      </span>
-                    }
-                    @if (transaction.isPaused) {
-                      <span class="badge badge-warning badge-outline text-xs uppercase">
-                        {{ 'modules.recurringPayments.list.status.stopped' | transloco }}
-                      </span>
-                    }
-                  </div>
-                  <div class="text-sm text-base-content/70">
-                    <span>{{ 'modules.recurringPayments.list.fields.schedule' | transloco }}:</span>
-                    <strong class="text-base-content">{{ scheduleLabel(transaction) }}</strong>
-                  </div>
-                  @let nextRun = nextRunAt(transaction);
-                  <div class="text-sm text-base-content/70">
-                    <span>{{ 'modules.recurringPayments.list.fields.nextRun' | transloco }}:</span>
-                    @if (nextRun) {
-                      <strong class="text-base-content">{{ nextRun | date: 'medium' }}</strong>
-                      <span class="text-primary">({{ nextRunLabel(nextRun) }})</span>
-                    } @else {
-                      <strong class="text-base-content/70">{{ nextRunLabel(nextRun) }}</strong>
-                    }
-                  </div>
-                  <div class="flex flex-wrap gap-3 text-sm text-base-content/70">
-                    <span>
-                      {{ 'modules.recurringPayments.list.fields.startDate' | transloco }}:
-                      <strong class="text-base-content">{{ transaction.startDate | date: 'longDate' }}</strong>
-                    </span>
-                    @if (transaction.endDate) {
-                      <span>
-                        {{ 'modules.recurringPayments.list.fields.endDate' | transloco }}:
-                        <strong class="text-base-content">{{ transaction.endDate | date: 'longDate' }}</strong>
-                      </span>
-                    } @else {
-                      <span>
-                        {{ 'modules.recurringPayments.list.fields.endDate' | transloco }}:
-                        <strong class="text-base-content/70">
-                          {{ 'modules.recurringPayments.list.fields.noEndDate' | transloco }}
-                        </strong>
-                      </span>
-                    }
-                    @if (transaction.pausedAt) {
-                      <span>
-                        {{ 'modules.recurringPayments.list.fields.pausedAt' | transloco }}:
-                        <strong class="text-base-content">{{ transaction.pausedAt | date: 'medium' }}</strong>
-                      </span>
-                    }
-                  </div>
-                  <div class="flex flex-wrap items-center gap-2 text-sm">
-                    @if (transaction.walletName) {
-                      <span class="badge badge-primary badge-outline text-xs">
-                        {{ transaction.walletName }}
-                      </span>
-                    }
-                    @if (transaction.category) {
-                      <span class="badge badge-ghost text-xs">
-                        {{ transaction.category.name }}
-                      </span>
-                    }
-                    @for (tag of transaction.tags; track tag.id) {
-                      <span class="badge badge-outline text-xs">{{ tag.name }}</span>
-                    }
-                  </div>
-                </div>
-                <div class="flex flex-col items-end gap-3">
-                  <div class="text-right">
-                    @if (transaction.amountMode === 'variable') {
-                      <p class="text-sm font-semibold text-secondary">
-                        {{ 'modules.recurringPayments.list.fields.variableAmount' | transloco }}
-                      </p>
-                    } @else {
-                      <p class="text-2xl font-semibold text-primary">
-                        {{ transaction.amount | number: '1.2-2' }}
-                        <span class="text-sm font-medium text-base-content/80">{{ transaction.currency }}</span>
-                      </p>
-                    }
-                    @if (transaction.exchangeRate) {
-                      <p class="text-xs text-base-content/60">
-                        {{ 'modules.recurringPayments.list.fields.exchangeRate' | transloco }}:
-                        {{ transaction.exchangeRate | number: '1.2-4' }}
-                      </p>
-                    }
-                  </div>
-                  <div class="flex flex-wrap justify-end gap-2">
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-square btn-sm tooltip"
-                      [attr.aria-label]="'modules.recurringPayments.list.actions.edit' | transloco"
-                      [attr.title]="'modules.recurringPayments.list.actions.edit' | transloco"
-                      [attr.data-tip]="'modules.recurringPayments.list.actions.edit' | transloco"
-                      (click)="beginEdit(transaction)"
-                      [disabled]="store.mutationPending()"
-                    >
-                      <ng-icon [svg]="editIcon" size="18" aria-hidden="true"></ng-icon>
-                    </button>
-                    @if (canStop(transaction)) {
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-sm text-warning"
-                        (click)="confirmStop(transaction)"
-                        [disabled]="store.mutationPending()"
-                      >
-                        {{ 'modules.recurringPayments.list.actions.stop' | transloco }}
-                      </button>
-                    }
-                    @if (transaction.isPaused) {
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-sm text-success"
-                        (click)="confirmResume(transaction)"
-                        [disabled]="store.mutationPending()"
-                      >
-                        {{ 'modules.recurringPayments.list.actions.resume' | transloco }}
-                      </button>
-                    }
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-square btn-sm tooltip text-error"
-                      [attr.aria-label]="'modules.recurringPayments.list.actions.delete' | transloco"
-                      [attr.title]="'modules.recurringPayments.list.actions.delete' | transloco"
-                      [attr.data-tip]="'modules.recurringPayments.list.actions.delete' | transloco"
-                      (click)="confirmDelete(transaction)"
-                      [disabled]="store.mutationPending()"
-                    >
-                      <ng-icon [svg]="deleteIcon" size="18" aria-hidden="true"></ng-icon>
-                    </button>
-                  </div>
-                </div>
-              </div>
+            <li>
+              <app-recurring-payment-card
+                [transaction]="transaction"
+                [now]="now()"
+                [linked]="true"
+                [editing]="isEditing(transaction)"
+                (editRequested)="beginEdit(transaction)"
+                (deleteRequested)="deletePayment(transaction)"
+              />
             </li>
           }
         </ul>

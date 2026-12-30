@@ -1,0 +1,148 @@
+<section
+  class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-12 sm:py-16"
+>
+  <a class="btn btn-ghost btn-sm self-start" [routerLink]="listUrl">
+    <ng-icon [svg]="backIcon" size="16" aria-hidden="true"></ng-icon>
+    {{ 'modules.recurringPayments.details.back' | transloco }}
+  </a>
+
+  @if (deleting()) {
+  <div class="flex min-h-32 items-center justify-center">
+    <span class="loading loading-spinner text-primary"></span>
+  </div>
+  } @else if (payment(); as payment) {
+  <app-recurring-payment-card
+    [transaction]="payment"
+    [now]="now()"
+    (editRequested)="editPayment(payment.id)"
+    (deleteRequested)="deletePayment(payment.id)"
+  />
+
+  <section class="space-y-3" aria-labelledby="recurring-history-title">
+    <h2
+      id="recurring-history-title"
+      class="flex items-center gap-2 text-xl font-semibold"
+    >
+      {{ 'modules.recurringPayments.details.transactions' | transloco }} @if
+      (!history.loading()) {
+      <span class="badge badge-ghost" data-testid="recurring-history-count"
+        >{{ history.totalMatchingTransactions() }}</span
+      >
+      }
+    </h2>
+
+    @if (!editedTransaction() && history.mutationError(); as message) {
+    <div class="alert alert-error bg-error/10 text-sm" role="alert">
+      {{ message }}
+    </div>
+    } @if (history.error(); as message) {
+    <div class="alert alert-error bg-error/10 text-sm" role="alert">
+      <span>{{ message }}</span>
+      <button
+        type="button"
+        class="btn btn-ghost btn-xs"
+        (click)="history.refresh()"
+      >
+        {{ 'transactions.list.retry' | transloco }}
+      </button>
+    </div>
+    } @else if (history.loading()) {
+    <div class="skeleton h-40 rounded-2xl"></div>
+    } @else if (history.transactionsView().length === 0) {
+    <p
+      class="rounded-2xl border border-dashed border-base-300 p-8 text-center text-sm text-base-content/60"
+    >
+      {{ 'modules.recurringPayments.details.empty' | transloco }}
+    </p>
+    } @else {
+    <ul
+      class="divide-y divide-base-200 rounded-2xl border border-base-200 bg-base-100 shadow-sm"
+      data-testid="recurring-history"
+    >
+      @for (transaction of history.transactionsView(); track transaction.id) {
+      <li class="flex items-center gap-3 px-4 py-3">
+        <div class="min-w-0 flex-1 space-y-1">
+          <p class="font-medium">{{ transaction.occurredAt | localizedDate }}</p>
+          @if (transaction.description && transaction.description !==
+          payment.name) {
+          <p class="text-sm text-base-content/70 wrap-anywhere">
+            {{ transaction.description }}
+          </p>
+          } @if (transaction.categoryId !== payment.categoryId &&
+          transaction.category; as category) {
+          <p class="text-sm text-base-content/70">{{ category.name }}</p>
+          }
+        </div>
+        <span
+          class="shrink-0 font-semibold tabular-nums"
+          [class.text-success]="transaction.direction === 'income'"
+          [class.text-error]="transaction.direction === 'expense'"
+        >
+          {{ formatAmount(transaction) }}
+        </span>
+        <div class="flex shrink-0">
+          <button
+            type="button"
+            class="btn btn-ghost btn-square btn-sm"
+            [attr.aria-label]="'transactions.list.actions.edit' | transloco"
+            [attr.title]="'transactions.list.actions.edit' | transloco"
+            [disabled]="history.transactionMutationPending()"
+            (click)="editTransaction(transaction)"
+          >
+            <ng-icon [svg]="editIcon" size="18" aria-hidden="true"></ng-icon>
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-square btn-sm text-error"
+            [attr.aria-label]="'transactions.list.actions.delete' | transloco"
+            [attr.title]="'transactions.list.actions.delete' | transloco"
+            [disabled]="history.transactionMutationPending() || transaction.allowanceRole === 'recipient'"
+            (click)="deleteTransaction(transaction)"
+          >
+            <ng-icon [svg]="deleteIcon" size="18" aria-hidden="true"></ng-icon>
+          </button>
+        </div>
+      </li>
+      }
+    </ul>
+    @if (history.hasMoreTransactions()) {
+    <div class="flex justify-center">
+      <button
+        type="button"
+        class="btn btn-outline"
+        [disabled]="history.loadingMoreTransactions()"
+        (click)="history.loadMoreTransactions()"
+      >
+        {{ 'transactions.actions.loadMore' | transloco }}
+      </button>
+    </div>
+    } }
+  </section>
+  } @else if (store.loading()) {
+  <div class="flex min-h-32 items-center justify-center">
+    <span class="loading loading-spinner text-primary"></span>
+  </div>
+  } @else if (store.error(); as message) {
+  <div class="alert alert-error bg-error/10 text-sm" role="alert">
+    {{ message }}
+  </div>
+  } @else {
+  <p class="py-8 text-center text-base-content/70">
+    {{ 'modules.recurringPayments.details.notFound' | transloco }}
+  </p>
+  }
+
+  <app-recurring-payment-form
+    [open]="formOpen()"
+    (saved)="history.refresh()"
+    (dismiss)="closePaymentForm()"
+  />
+</section>
+
+@if (editedTransaction(); as transaction) {
+<app-transaction-create-form
+  mode="edit"
+  [transaction]="transaction"
+  (closed)="closeTransactionForm()"
+/>
+}

@@ -1823,6 +1823,13 @@ const pl = {
         amount: 'Faktyczna kwota',
         complete: 'Zaksięguj',
       },
+      details: {
+        back: 'Wszystkie płatności cykliczne',
+        transactions: 'Transakcje',
+        empty: 'Nie ma jeszcze żadnych transakcji.',
+        notFound:
+          'Ta płatność cykliczna nie istnieje lub została usunięta.',
+      },
       list: {
         title: 'Aktywne płatności cykliczne',
         empty: {

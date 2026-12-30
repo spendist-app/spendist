@@ -1970,6 +1970,27 @@ test('backfills transactions for a recurring payment ended in the past', async (
     page.getByRole('heading', { name: 'Schedule a recurring payment' })
   ).toHaveCount(0);
 
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await page.getByRole('link', { name, exact: true }).click();
+  await expect(page).toHaveURL(/\/modules\/recurring-payments\/[0-9a-f-]{36}$/);
+
+  // The page also opens directly, without the list.
+  await page.reload();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+
+  const history = page.getByTestId('recurring-history').getByRole('listitem');
+
+  await expect(history).toHaveCount(2);
+  await history.first().getByRole('button', { name: 'Edit' }).click();
+
+  const editForm = page.getByRole('dialog');
+
+  await editForm.locator('input[formcontrolname="amount"]').fill('15');
+  await editForm.locator('button[type="submit"]').click();
+  await expect(editForm).toHaveCount(0);
+  await expect(history.first()).toContainText('15.00');
+  await expect(history.last()).toContainText('12.00');
+
   await openTransactions(page);
   await filterTransactionsByRange(page, startDate, endDate);
   await expect(

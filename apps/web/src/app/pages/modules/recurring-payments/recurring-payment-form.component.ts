@@ -93,6 +93,7 @@ export class RecurringPaymentFormComponent {
   readonly submissionError: WritableSignal<string | null> = signal(null);
   readonly open = input(false);
   readonly dismiss = output<void>();
+  readonly saved = output<void>();
 
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
 
@@ -503,6 +504,7 @@ export class RecurringPaymentFormComponent {
       }
 
       this.resetForm();
+      this.saved.emit();
       this.onDismiss();
     } catch (error) {
       logError('RecurringPaymentForm', 'submission failed', error);

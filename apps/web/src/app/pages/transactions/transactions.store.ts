@@ -154,6 +154,8 @@ export interface TransactionsFilters {
   readonly selectedCategoryIds: readonly string[];
   readonly selectedTagIds: readonly string[];
   readonly selectedPlaceId: string | null;
+  /** Only transactions created by this recurring payment. */
+  readonly recurringTransactionId?: string;
   readonly minimumAmount: number | null;
   readonly maximumAmount: number | null;
   readonly searchTerm: string;
@@ -971,6 +973,13 @@ export class TransactionsStore {
       query = query.eq('place_id', filters.selectedPlaceId);
     }
 
+    if (filters.recurringTransactionId) {
+      query = query.eq(
+        'recurring_transaction_id',
+        filters.recurringTransactionId
+      );
+    }
+
     if (filters.minimumAmount !== null) {
       query = query.gte('amount_in_default', filters.minimumAmount);
     }
@@ -1481,6 +1490,7 @@ export class TransactionsStore {
       normalizeIds(left.selectedTagIds) ===
         normalizeIds(right.selectedTagIds) &&
       left.selectedPlaceId === right.selectedPlaceId &&
+      left.recurringTransactionId === right.recurringTransactionId &&
       left.minimumAmount === right.minimumAmount &&
       left.maximumAmount === right.maximumAmount &&
       left.searchTerm === right.searchTerm &&
@@ -2360,6 +2370,12 @@ export class TransactionsStore {
     }
 
     const filters = this.filters();
+
+    // The summaries feed the category sidebar, which covers all transactions;
+    // the page of a single recurring payment does not show it.
+    if (filters.recurringTransactionId) {
+      return;
+    }
 
     const fromIso = filters.from
       ? this.startOfDay(filters.from).toISOString()

@@ -1810,6 +1810,12 @@ const en = {
         amount: 'Actual amount',
         complete: 'Post',
       },
+      details: {
+        back: 'All recurring payments',
+        transactions: 'Transactions',
+        empty: 'No transactions yet.',
+        notFound: 'This recurring payment does not exist or was deleted.',
+      },
       list: {
         title: 'Active recurring payments',
         empty: {
